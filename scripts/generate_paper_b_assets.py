@@ -50,10 +50,10 @@ def _set_style() -> None:
 
 
 def make_fig1_burgers(m2: dict, m3: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6))
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.8))
 
     schemes = ["uniform", "rad", "unsigned_grad", "signed_comp", "signed_comp_energy"]
-    labels = ["Uniform", "RAD", "Unsigned\nGrad", "Signed\nComp", "Signed Comp\n+ Energy"]
+    labels = ["Uniform", "RAD", "Unsigned\nGrad", "Signed\nComp", "Signed\n+ Energy"]
     x = np.arange(len(schemes))
     w = 0.34
 
@@ -76,12 +76,12 @@ def make_fig1_burgers(m2: dict, m3: dict) -> None:
     ax2.plot(x + w / 2, bn_ood, "s--", color=OKABE_ORANGE, linewidth=1.6, markersize=5, label=r"$B_{\mathrm{norm}}$ (Bnd)")
     ax2.axhline(0.0, color=OKABE_GRAY, linewidth=0.9, linestyle=":")
     ax2.set_ylabel(r"Radial norm bias $B_{\mathrm{norm}}$")
-    ax2.set_ylim(-0.26, 0.08)
+    ax2.set_ylim(-0.26, 0.14)
 
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
     ax.set_ylabel(r"Relative variance error $e_{\mathrm{var}}$")
-    ax.set_ylim(0.0, 0.66)
+    ax.set_ylim(0.0, 0.80)
     ax.set_title("(a) Five-scheme Burgers ablation (2000 epochs)")
 
     h1, l1 = ax.get_legend_handles_labels()
@@ -114,7 +114,7 @@ def make_fig1_burgers(m2: dict, m3: dict) -> None:
     ax.set_xticks(xm)
     ax.set_xticklabels(mlabs)
     ax.set_ylabel("Error / fraction")
-    ax.set_ylim(0.0, 0.78)
+    ax.set_ylim(0.0, 0.84)
     ax.set_title(r"(b) Mode-$\mathbf{0}$-unweighted fix (3000 epochs, Int & Bnd)")
     ax.legend(loc="upper left", ncol=2, frameon=True, framealpha=0.9)
 
@@ -124,7 +124,7 @@ def make_fig1_burgers(m2: dict, m3: dict) -> None:
 
 
 def make_fig2_dwr(e12: dict, m2: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6))
+    fig, axes = plt.subplots(1, 2, figsize=(9.8, 4.1))
 
     # Panel A: E12 Part A I_dir vs I_fb across representative truncation shells
     ax = axes[0]
@@ -133,10 +133,10 @@ def make_fig2_dwr(e12: dict, m2: dict) -> None:
         ("burgers", "Kt5_P1_J16", "Q_st", "Burgers\n(5,1) $Q_{\\mathrm{st}}$"),
         ("burgers", "Kt5_P1_J16", "Q_T", "Burgers\n(5,1) $Q_T$"),
         ("burgers", "Kt5_P2_J136", "Q_loc", "Burgers\n(5,2) $Q_{\\mathrm{loc}}$"),
-        ("allen_cahn", "Kt3_P2_J55", "Q_st", "Allen-Cahn\n(3,2) $Q_{\\mathrm{st}}$"),
-        ("allen_cahn", "Kt3_P2_J55", "Q_T", "Allen-Cahn\n(3,2) $Q_T$"),
-        ("allen_cahn", "Kt5_P2_J136", "Q_T", "Allen-Cahn\n(5,2) $Q_T$"),
-        ("allen_cahn", "Kt5_P2_J136", "Q_loc", "Allen-Cahn\n(5,2) $Q_{\\mathrm{loc}}$"),
+        ("allen_cahn", "Kt3_P2_J55", "Q_st", "Allen\u2013Cahn\n(3,2) $Q_{\\mathrm{st}}$"),
+        ("allen_cahn", "Kt3_P2_J55", "Q_T", "Allen\u2013Cahn\n(3,2) $Q_T$"),
+        ("allen_cahn", "Kt5_P2_J136", "Q_T", "Allen\u2013Cahn\n(5,2) $Q_T$"),
+        ("allen_cahn", "Kt5_P2_J136", "Q_loc", "Allen\u2013Cahn\n(5,2) $Q_{\\mathrm{loc}}$"),
     ]
     xc = np.arange(len(cases))
     w = 0.34
@@ -148,9 +148,9 @@ def make_fig2_dwr(e12: dict, m2: dict) -> None:
     ax.axhline(1.0, color=OKABE_GRAY, linestyle="--", linewidth=1.1, label="Exact effectivity ($I = 1$)")
     ax.axhline(0.0, color=OKABE_GRAY, linestyle=":", linewidth=0.8)
     ax.set_xticks(xc)
-    ax.set_xticklabels([c[3] for c in cases], fontsize=8.8)
+    ax.set_xticklabels([c[3] for c in cases], fontsize=8.4, rotation=30, ha="right")
     ax.set_ylabel("DWR effectivity index")
-    ax.set_ylim(-1.9, 3.3)
+    ax.set_ylim(-1.9, 4.4)
     ax.set_title(r"(a) Shell back-reaction correction ($I_{\mathrm{dir}}$ vs. $I_{\mathrm{fb}}$)")
     ax.legend(loc="upper left", frameon=True, framealpha=0.9)
 
@@ -179,7 +179,7 @@ def make_fig2_dwr(e12: dict, m2: dict) -> None:
     ax.set_xticks(xe)
     ax.set_xticklabels([e[3] for e in entries], fontsize=9.0)
     ax.set_ylabel(r"Estimated QoI error ($\times 10^{-3}$)")
-    ax.set_ylim(0.0, 20.0)
+    ax.set_ylim(0.0, 25.0)
     ax.set_title("(b) Three-way DWR refinement guidance on Burgers GPU")
     ax.legend(loc="upper left", fontsize=10.5, frameon=True, framealpha=0.9)
 
@@ -189,7 +189,7 @@ def make_fig2_dwr(e12: dict, m2: dict) -> None:
 
 
 def make_fig3_allencahn(m3: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6))
+    fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8))
     p3a = m3["part_3a_allencahn_adaptive_kt_p"]
     cfgs = ["Kt5_P1_J16", "Kt3_P2_J55", "Kt5_P2_J136"]
     clabs = [r"$K_t=5, P=1$ ($J=16$)", r"$K_t=3, P=2$ ($J=55$)", r"$K_t=5, P=2$ ($J=136$)"]
@@ -209,8 +209,8 @@ def make_fig3_allencahn(m3: dict) -> None:
     ax.set_xlabel("Mean GPU training time (s)")
     ax.set_ylabel(r"Relative error in $Q_{\mathrm{st}}$")
     ax.set_xlim(15, 265)
-    ax.set_ylim(0.01, 0.16)
-    ax.set_title("(a) Work-precision Pareto frontier on Allen--Cahn")
+    ax.set_ylim(0.01, 0.175)
+    ax.set_title("(a) Work-precision Pareto frontier on Allen\u2013Cahn")
     ax.legend(loc="upper right", fontsize=8.8, ncol=1, frameon=True, framealpha=0.9)
 
     # Panel B: DWR eta_Kt_net vs err_Kt_true on Q_st showing 3.4x truncation drop
@@ -236,7 +236,7 @@ def make_fig3_allencahn(m3: dict) -> None:
     ax.set_xticks(xp)
     ax.set_xticklabels([p[2] for p in pairs])
     ax.set_ylabel(r"Temporal truncation error ($\times 10^{-3}$)")
-    ax.set_ylim(0.0, 4.8)
+    ax.set_ylim(0.0, 5.7)
     ax.set_title(r"(b) Anisotropic DWR $K_t$-shell prediction on $Q_{\mathrm{st}}$")
     ax.legend(loc="upper left", fontsize=10.5, frameon=True, framealpha=0.9)
 
@@ -246,7 +246,7 @@ def make_fig3_allencahn(m3: dict) -> None:
 
 
 def make_fig4_ouu(m3: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6))
+    fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8))
     p3b = m3["part_3b_risk_averse_ouu"]
     init_t = p3b["init_truth"]
     surrs = ["Kt5_P1_J16", "Kt3_P2_J55", "Kt5_P2_J136"]
@@ -295,7 +295,7 @@ def make_fig4_ouu(m3: dict) -> None:
     ax.set_xticks(xs)
     ax.set_xticklabels([r"$K_t=5, P=1$", r"$K_t=3, P=2$", r"$K_t=5, P=2$"])
     ax.set_ylabel("Wall-clock time (s, log scale)")
-    ax.set_ylim(0.8, 350.0)
+    ax.set_ylim(0.8, 1300.0)
     ax.set_title("(b) Online 150-step OUU runtime & speedup")
     ax.legend(loc="upper left", fontsize=8.6, frameon=True, framealpha=0.9)
 
