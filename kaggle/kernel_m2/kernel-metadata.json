@@ -1,0 +1,16 @@
+{
+  "id": "hoangle0201/gap-1-1-milestone2-burgers-gpu",
+  "title": "Gap 1.1 Milestone 2 Burgers GPU",
+  "code_file": "kaggle_run_m2.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [
+    "hoangle0201/gap-1-1-adaptive-wce"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

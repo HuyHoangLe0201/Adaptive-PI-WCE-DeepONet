@@ -1,0 +1,437 @@
+"""Allen-Cahn Classical WCE, Monte Carlo, and 3-Way Hybrid DWR Estimator (Theorem 2)."""
+
+from __future__ import annotations
+
+import math
+from typing import Dict, List
+
+import torch
+
+from src.diagnostics.dwr_wce import (
+    _eval_shell_qois,
+    _interp_time,
+    compute_top20_grad_mask,
+    embed_active_state_into_ref,
+    fast_wick_triple_product,
+    partition_truncation_shells,
+    recommend_refinement_axis,
+)
+from src.wce.multi_index import MultiIndexSet
+from src.wce.spacetime_basis import eval_spatial_fourier_basis, eval_spacetime_basis
+from src.wce.wick_hermite import WickTripleProduct
+
+
+def solve_classical_wce_allencahn(
+    u0_batch: torch.Tensor,
+    eps: float,
+    sigma: float,
+    index_set: MultiIndexSet,
+    triple_product: WickTripleProduct | None = None,
+    kx: int = 3,
+    kt: int = 5,
+    dt: float = 4.0e-3,
+    t_max: float = 1.0,
+    t_record: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Heun + spectral diffusion Classical WCE Allen-Cahn solver supporting P=1 and P>=2."""
+    bs, n_x = u0_batch.shape
+    device = u0_batch.device
+    j_modes = index_set.num_indices
+    n_steps = int(round(t_max / dt))
+    if index_set.p >= 2 and triple_product is None:
+        triple_product = WickTripleProduct(index_set).to(device)
+
+    x_grid = torch.linspace(0.0, 1.0, n_x + 1, device=device)[:-1]
+    t_all = torch.linspace(0.0, t_max, n_steps + 1, device=device)
+    psi_all = eval_spacetime_basis(x_grid, t_all, kx, kt, t_max=t_max)
+
+    freqs = torch.fft.rfftfreq(n_x, d=1.0 / n_x, device=device)
+    omega = 2.0 * math.pi * freqs
+    exp_full = torch.exp(-(eps ** 2) * (omega ** 2) * dt)
+
+    tgt = index_set.coupling_target.to(device)
+    src = index_set.coupling_source.to(device)
+    mode = index_set.coupling_mode.to(device)
+    weight = index_set.coupling_weight.to(device).view(1, -1, 1, 1)
+    psi_weighted = sigma * weight * psi_all[mode].unsqueeze(0)
+
+    def _cubic(u_s: torch.Tensor) -> torch.Tensor:
+        if index_set.p <= 1:
+            u0 = u_s[:, :1]
+            u1 = u_s[:, 1:]
+            c0 = u0 ** 3 + 3.0 * u0 * (u1 ** 2).sum(dim=1, keepdim=True)
+            c1 = 3.0 * (u0 ** 2) * u1
+            return torch.cat([c0, c1], dim=1) if j_modes > 1 else c0
+        assert triple_product is not None
+        u2 = fast_wick_triple_product(u_s, u_s, triple_product)
+        return fast_wick_triple_product(u_s, u2, triple_product)
+
+    u = torch.zeros((bs, j_modes, n_x), device=device, dtype=u0_batch.dtype)
+    u[:, 0, :] = u0_batch
+
+    rec_map: Dict[int, List[int]] = {}
+    u_rec: torch.Tensor | None = None
+    if t_record is not None:
+        u_rec = torch.zeros((bs, j_modes, n_x, int(t_record.numel())), device=device, dtype=u.dtype)
+        for out_idx, tv in enumerate(t_record.detach().cpu().tolist()):
+            rec_map.setdefault(int(round(float(tv) / dt)), []).append(out_idx)
+        for out_idx in rec_map.get(0, []):
+            u_rec[:, :, :, out_idx] = u
+
+    for step in range(n_steps):
+        k1 = u - _cubic(u)
+        if tgt.numel() > 0:
+            k1.index_add_(1, tgt, u[:, src] * psi_weighted[:, :, :, step])
+
+        u_stage = torch.fft.irfft(torch.fft.rfft(u + dt * k1, dim=-1) * exp_full, n=n_x, dim=-1)
+        k2 = u_stage - _cubic(u_stage)
+        if tgt.numel() > 0:
+            k2.index_add_(1, tgt, u_stage[:, src] * psi_weighted[:, :, :, step + 1])
+
+        u_det_diff = torch.fft.irfft(
+            torch.fft.rfft(u + 0.5 * dt * k1, dim=-1) * exp_full, n=n_x, dim=-1
+        )
+        u = u_det_diff + 0.5 * dt * k2
+
+        if u_rec is not None:
+            for out_idx in rec_map.get(step + 1, []):
+                u_rec[:, :, :, out_idx] = u
+
+    return u_rec if u_rec is not None else u
+
+
+def solve_mc_allencahn(
+    u0: torch.Tensor,
+    eps: float,
+    sigma: float,
+    n_mc: int = 500,
+    kx: int = 3,
+    dt: float = 4.0e-3,
+    t_max: float = 1.0,
+    seed: int = 42,
+) -> torch.Tensor:
+    """Vectorized exponential-splitting Ito Monte Carlo solver returning (n_mc, Nx) at t=t_max."""
+    device = u0.device
+    n_x = u0.numel()
+    n_steps = int(round(t_max / dt))
+
+    x_grid = torch.linspace(0.0, 1.0, n_x + 1, device=device)[:-1]
+    e_x = eval_spatial_fourier_basis(x_grid, kx, domain_length=1.0)  # (Nx, Kx)
+    freqs = torch.fft.rfftfreq(n_x, d=1.0 / n_x, device=device)
+    omega = (2.0 * math.pi * freqs).unsqueeze(0)
+    diff_decay = torch.exp(-(eps ** 2) * (omega ** 2) * dt)
+
+    gen = torch.Generator(device=device).manual_seed(seed)
+    sqrt_dt = math.sqrt(dt)
+    u = u0.unsqueeze(0).expand(n_mc, n_x).clone()
+
+    for _step in range(n_steps):
+        k1 = u - u ** 3
+        u_mid = u + dt * k1
+        k2 = u_mid - u_mid ** 3
+        u_react = u + 0.5 * dt * (k1 + k2)
+        u_det = torch.fft.irfft(torch.fft.rfft(u_react, dim=-1) * diff_decay, n=n_x, dim=-1)
+
+        dW_modes = torch.randn((n_mc, kx), device=device, generator=gen, dtype=u.dtype) * sqrt_dt
+        dW_x = dW_modes @ e_x.t()
+        u = u_det * torch.exp(sigma * dW_x - 0.5 * (sigma ** 2) * kx * dt)
+    return u
+
+
+def solve_active_adjoint_allencahn(
+    u_act: torch.Tensor,
+    idx_act: MultiIndexSet,
+    triple_act: WickTripleProduct,
+    kx: int,
+    kt_act: int,
+    t_rec: torch.Tensor,
+    loc_mask: torch.Tensor,
+    eps: float,
+    sigma: float,
+    qname: str,
+    dt: float = 4.0e-3,
+) -> torch.Tensor:
+    """Solve backward linearized adjoint z_act on J_act for Allen-Cahn QoI in {Q_st, Q_T, Q_loc}."""
+    bs, j_act, nx, nt_rec = u_act.shape
+    device = u_act.device
+    n_steps = int(round(1.0 / dt))
+    x_grid = torch.linspace(0.0, 1.0, nx + 1, device=device)[:-1]
+    t_all = torch.linspace(0.0, 1.0, n_steps + 1, device=device)
+    psi_all = eval_spacetime_basis(x_grid, t_all, kx, kt_act, t_max=1.0)
+
+    freqs = torch.fft.rfftfreq(nx, d=1.0 / nx, device=device)
+    omega = 2.0 * math.pi * freqs
+    exp_full = torch.exp(-(eps ** 2) * (omega ** 2) * dt)
+
+    tgt = idx_act.coupling_target.to(device)
+    src = idx_act.coupling_source.to(device)
+    mode = idx_act.coupling_mode.to(device)
+    weight = idx_act.coupling_weight.to(device).view(1, -1, 1, 1)
+    psi_w = sigma * weight * psi_all[mode].unsqueeze(0)
+
+    uc_flat = u_act.permute(0, 3, 1, 2).reshape(bs * nt_rec, j_act, nx)
+    uc2_rec = fast_wick_triple_product(uc_flat, uc_flat, triple_act).reshape(
+        bs, nt_rec, j_act, nx
+    ).permute(0, 2, 3, 1)
+
+    z = torch.zeros((bs, j_act, nx), device=device, dtype=u_act.dtype)
+    if qname == "Q_T":
+        z[:, 1:] = 2.0 * u_act[:, 1:, :, -1]
+
+    z_rec = torch.zeros((bs, j_act, nx, nt_rec), device=device, dtype=u_act.dtype)
+    rec_map = {int(round(float(tv) / dt)): oi for oi, tv in enumerate(t_rec.tolist())}
+    if n_steps in rec_map:
+        z_rec[:, :, :, rec_map[n_steps]] = z
+
+    def _adj_rhs(st_t_idx: int, t_val: float, z_cur: torch.Tensor) -> torch.Tensor:
+        uc_t = _interp_time(u_act, t_rec, t_val)
+        uc2_t = _interp_time(uc2_rec, t_rec, t_val)
+        rhs = z_cur - 3.0 * fast_wick_triple_product(uc2_t, z_cur, triple_act)
+        if tgt.numel() > 0:
+            rhs.index_add_(1, src, z_cur[:, tgt] * psi_w[:, :, :, st_t_idx])
+        if qname == "Q_st":
+            rhs[:, 1:] += 2.0 * uc_t[:, 1:]
+        elif qname == "Q_loc":
+            lm_t = _interp_time(loc_mask, t_rec, t_val).unsqueeze(1)
+            rhs[:, 1:] += 2.0 * lm_t * uc_t[:, 1:]
+        return rhs
+
+    for tau_step in range(n_steps):
+        st_t0 = n_steps - tau_step
+        st_t1 = st_t0 - 1
+        t0, t1 = st_t0 * dt, st_t1 * dt
+        k1 = _adj_rhs(st_t0, t0, z)
+        z_stage = torch.fft.irfft(torch.fft.rfft(z + dt * k1, dim=-1) * exp_full, n=nx, dim=-1)
+        k2 = _adj_rhs(st_t1, t1, z_stage)
+        z_diff = torch.fft.irfft(
+            torch.fft.rfft(z + 0.5 * dt * k1, dim=-1) * exp_full, n=nx, dim=-1
+        )
+        z = z_diff + 0.5 * dt * k2
+        if st_t1 in rec_map:
+            z_rec[:, :, :, rec_map[st_t1]] = z
+    return z_rec
+
+
+def solve_tangent_shell_allencahn(
+    u_act_emb: torch.Tensor,
+    idx_ref: MultiIndexSet,
+    parts: Dict[str, torch.Tensor],
+    kx: int,
+    kt_ref: int,
+    t_rec: torch.Tensor,
+    eps: float,
+    sigma: float,
+    triple_ref: WickTripleProduct,
+    dt: float = 4.0e-3,
+) -> torch.Tensor:
+    """Solve decoupled lower-triangular tangent PDE on omitted Allen-Cahn shells."""
+    bs, j_ref, nx, nt_rec = u_act_emb.shape
+    device = u_act_emb.device
+    shell_mask = parts["shell"].to(device)
+    ord1_shell = shell_mask & (idx_ref.orders.to(device) == 1)
+    ord2_shell = shell_mask & (idx_ref.orders.to(device) == 2)
+
+    n_steps = int(round(1.0 / dt))
+    x_grid = torch.linspace(0.0, 1.0, nx + 1, device=device)[:-1]
+    t_all = torch.linspace(0.0, 1.0, n_steps + 1, device=device)
+    psi_all = eval_spacetime_basis(x_grid, t_all, kx, kt_ref, t_max=1.0)
+
+    freqs = torch.fft.rfftfreq(nx, d=1.0 / nx, device=device)
+    omega = 2.0 * math.pi * freqs
+    exp_full = torch.exp(-(eps ** 2) * (omega ** 2) * dt)
+
+    tgt = idx_ref.coupling_target.to(device)
+    src = idx_ref.coupling_source.to(device)
+    mode = idx_ref.coupling_mode.to(device)
+    weight = idx_ref.coupling_weight.to(device).view(1, -1, 1, 1)
+    psi_weighted = sigma * weight * psi_all[mode].unsqueeze(0)
+
+    rec_map: Dict[int, List[int]] = {}
+    for oi, tv in enumerate(t_rec.tolist()):
+        rec_map.setdefault(int(round(float(tv) / dt)), []).append(oi)
+    u_base = u_act_emb[:, 0]
+
+    def _run_shell_pass(target_mask: torch.Tensor, source_field_rec: torch.Tensor) -> torch.Tensor:
+        ids = torch.nonzero(target_mask, as_tuple=False).squeeze(-1)
+        out_rec = torch.zeros((bs, ids.numel(), nx, nt_rec), device=device, dtype=u_act_emb.dtype)
+        if ids.numel() == 0:
+            return out_rec
+
+        sf_flat = source_field_rec.permute(0, 3, 1, 2).reshape(bs * nt_rec, j_ref, nx)
+        sf2 = fast_wick_triple_product(sf_flat, sf_flat, triple_ref)
+        nl_rec = -fast_wick_triple_product(sf_flat, sf2, triple_ref).reshape(
+            bs, nt_rec, j_ref, nx
+        ).permute(0, 2, 3, 1)[:, ids]
+
+        in_ids_map = torch.full((j_ref,), -1, dtype=torch.long, device=device)
+        in_ids_map[ids] = torch.arange(ids.numel(), device=device)
+        e_mask = in_ids_map[tgt] >= 0
+        e_tgt_local = in_ids_map[tgt[e_mask]]
+        e_src = src[e_mask]
+        e_psi = psi_weighted[:, e_mask]
+        ac_var1_rec = (source_field_rec[:, idx_ref.orders.to(device) == 1] ** 2).sum(dim=1)
+
+        e_state = torch.zeros((bs, ids.numel(), nx), device=device, dtype=u_act_emb.dtype)
+        for oi in rec_map.get(0, []):
+            out_rec[:, :, :, oi] = e_state
+
+        def _rhs(st_idx: int, tv: float, state: torch.Tensor) -> torch.Tensor:
+            u0_t = _interp_time(u_base, t_rec, tv).unsqueeze(1)
+            v1_t = _interp_time(ac_var1_rec, t_rec, tv).unsqueeze(1)
+            nl_t = _interp_time(nl_rec, t_rec, tv)
+            rhs_val = (1.0 - 3.0 * (u0_t ** 2 + v1_t)) * state + nl_t
+            if e_tgt_local.numel() > 0:
+                sr_t = _interp_time(source_field_rec, t_rec, tv)
+                rhs_val.index_add_(1, e_tgt_local, sr_t[:, e_src] * e_psi[:, :, :, st_idx])
+            return rhs_val
+
+        for step in range(n_steps):
+            t0, t1 = step * dt, (step + 1) * dt
+            k1 = _rhs(step, t0, e_state)
+            stage = torch.fft.irfft(torch.fft.rfft(e_state + dt * k1, dim=-1) * exp_full, n=nx, dim=-1)
+            k2 = _rhs(step + 1, t1, stage)
+            e_diff = torch.fft.irfft(
+                torch.fft.rfft(e_state + 0.5 * dt * k1, dim=-1) * exp_full, n=nx, dim=-1
+            )
+            e_state = e_diff + 0.5 * dt * k2
+            for oi in rec_map.get(step + 1, []):
+                out_rec[:, :, :, oi] = e_state
+        return out_rec
+
+    e1_rec = _run_shell_pass(ord1_shell, u_act_emb)
+    u_ext = u_act_emb.clone()
+    if ord1_shell.any():
+        u_ext[:, ord1_shell] = e1_rec
+    e2_rec = _run_shell_pass(ord2_shell, u_ext)
+    e_shell_all = torch.zeros_like(u_act_emb)
+    if ord1_shell.any():
+        e_shell_all[:, ord1_shell] = e1_rec
+    if ord2_shell.any():
+        e_shell_all[:, ord2_shell] = e2_rec
+    return e_shell_all
+
+
+def _compute_allencahn_nl_act(
+    u_state_rec: torch.Tensor,
+    triple_ref: WickTripleProduct,
+    act_all_ids: torch.Tensor,
+) -> torch.Tensor:
+    bs, j_ref, nx, nt_rec = u_state_rec.shape
+    flat = u_state_rec.permute(0, 3, 1, 2).reshape(bs * nt_rec, j_ref, nx)
+    u2 = fast_wick_triple_product(flat, flat, triple_ref)
+    u3 = fast_wick_triple_product(flat, u2, triple_ref)
+    return u3.reshape(bs, nt_rec, j_ref, nx).permute(0, 2, 3, 1)[:, act_all_ids]
+
+
+def estimate_3way_dwr_allencahn(
+    u_act: torch.Tensor,
+    res_act: torch.Tensor | None,
+    u0_col: torch.Tensor,
+    idx_act: MultiIndexSet,
+    idx_ref: MultiIndexSet,
+    kx: int,
+    kt_act: int,
+    kt_ref: int,
+    p_act: int,
+    t_rec: torch.Tensor,
+    eps: float,
+    sigma: float,
+    qname: str = "Q_st",
+    loc_mask: torch.Tensor | None = None,
+    dt: float = 4.0e-3,
+    triple_act: WickTripleProduct | None = None,
+    triple_ref: WickTripleProduct | None = None,
+) -> Dict[str, object]:
+    """Compute 3-way Allen-Cahn DWR decomposition (eta_NN, eta_Kt_net, eta_P_net, axis)."""
+    device = u_act.device
+    if triple_act is None:
+        triple_act = WickTripleProduct(idx_act).to(device)
+    if triple_ref is None:
+        triple_ref = WickTripleProduct(idx_ref).to(device)
+    if loc_mask is None:
+        loc_mask = compute_top20_grad_mask(u_act[:, 0])
+
+    parts = partition_truncation_shells(idx_ref, kx, kt_act, p_act)
+    u_emb = embed_active_state_into_ref(u_act, idx_act, idx_ref, kx, kt_act, kt_ref)
+
+    e_shell = solve_tangent_shell_allencahn(
+        u_act_emb=u_emb,
+        idx_ref=idx_ref,
+        parts=parts,
+        kx=kx,
+        kt_ref=kt_ref,
+        t_rec=t_rec,
+        eps=eps,
+        sigma=sigma,
+        triple_ref=triple_ref,
+        dt=dt,
+    )
+    eta_kt = _eval_shell_qois(e_shell[:, parts["Kt"].to(device)], t_rec, loc_mask)[qname]
+    eta_p = _eval_shell_qois(e_shell[:, parts["P"].to(device)], t_rec, loc_mask)[qname]
+    eta_corner = _eval_shell_qois(e_shell[:, parts["corner"].to(device)], t_rec, loc_mask)[qname]
+
+    z_act = solve_active_adjoint_allencahn(
+        u_act=u_act,
+        idx_act=idx_act,
+        triple_act=triple_act,
+        kx=kx,
+        kt_act=kt_act,
+        t_rec=t_rec,
+        loc_mask=loc_mask,
+        eps=eps,
+        sigma=sigma,
+        qname=qname,
+        dt=dt,
+    )
+
+    if res_act is not None:
+        integrand_nn = -(res_act * z_act).sum(dim=1).mean(dim=1)
+        eta_pde = torch.trapezoid(integrand_nn, t_rec, dim=1)
+        eta_ic = ((u0_col - u_act[:, 0, :, 0]) * z_act[:, 0, :, 0]).mean(dim=1)
+        eta_nn = eta_pde + eta_ic
+    else:
+        eta_nn = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
+
+    pad = (0,) * (kx * (kt_ref - kt_act))
+    act_all_ids = torch.tensor(
+        [idx_ref.index_to_id[a + pad] for a in idx_act.indices],
+        device=device,
+        dtype=torch.long,
+    )
+    nl_base = _compute_allencahn_nl_act(u_emb, triple_ref, act_all_ids)
+    fb = {}
+    for sname in ("Kt", "P", "corner", "shell"):
+        smask = parts[sname].to(device)
+        if smask.any():
+            u_plus = u_emb.clone()
+            u_plus[:, smask] = e_shell[:, smask]
+            delta_nl = _compute_allencahn_nl_act(u_plus, triple_ref, act_all_ids) - nl_base
+            integrand = -(delta_nl * z_act).sum(dim=1).mean(dim=1)
+            fb[sname] = torch.trapezoid(integrand, t_rec, dim=1)
+        else:
+            fb[sname] = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
+
+    eta_nn_m = float(eta_nn.mean().item())
+    ekt_dir = float(eta_kt.mean().item())
+    ep_dir = float(eta_p.mean().item())
+    ecorn_dir = float(eta_corner.mean().item())
+    ekt_net = float((eta_kt + fb["Kt"]).mean().item())
+    ep_net = float((eta_p + fb["P"]).mean().item())
+    ecorn_net = float((eta_corner + fb["corner"]).mean().item())
+    efb_tot = float(fb["shell"].mean().item())
+    etot_dir = eta_nn_m + ekt_dir + ep_dir + ecorn_dir
+    etot_net = eta_nn_m + ekt_dir + ep_dir + ecorn_dir + efb_tot
+
+    return {
+        "eta_NN_adj": eta_nn_m,
+        "eta_Kt_direct": ekt_dir,
+        "eta_P_direct": ep_dir,
+        "eta_corner_direct": ecorn_dir,
+        "eta_Kt_net": ekt_net,
+        "eta_P_net": ep_net,
+        "eta_corner_net": ecorn_net,
+        "eta_fb_total": efb_tot,
+        "eta_total_direct": etot_dir,
+        "eta_total_net": etot_net,
+        "recommended_axis": recommend_refinement_axis(eta_nn_m, ekt_net, ep_net),
+    }

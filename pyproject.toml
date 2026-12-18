@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adaptive_pi_wce_deeponet"
+version = "0.1.0"
+description = "Paper B (Gap 1.1): Transport-Aligned, Mass-Conserving, and Closure-Enriched PI-WCE Operator Learning"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Le Huy Hoang"}]
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1.0",
+    "numpy>=1.24.0",
+    "scipy>=1.11.0",
+    "matplotlib>=3.7.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,47 @@
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+dist/
+build/
+
+# Checkpoints, large outputs, and OS metadata
+**/*.pt
+**/*.pth
+**/*.ckpt
+**/*.npz
+**/*.zip
+.DS_Store
+Thumbs.db
+
+# Internal agent instructions, planning drafts & large generated plots
+GEMINI.md
+proposal.md
+research_gap*.md
+results/milestone1_alignment_svd.json
+results/**/*.png
+results/**/*.pdf
+
+# LaTeX build temporaries
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.abs
+paper/*.spl
+
+# Local manuscript, submission bundles, and experiment outputs
+paper/
+results/
+
+# Kaggle staging and download directories
+kaggle/dataset_pkg/
+kaggle/kernel_latex/
+kaggle/kernel_latex_out/

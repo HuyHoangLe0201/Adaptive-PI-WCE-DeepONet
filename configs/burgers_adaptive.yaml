@@ -1,0 +1,55 @@
+seed: 42
+device: "cuda"
+
+problem:
+  name: "stochastic_burgers_1d_adaptive"
+  domain_x: [0.0, 1.0]
+  domain_t: [0.0, 1.0]
+  viscosity_range: [0.02, 0.08]
+  noise_amplitude_range: [0.05, 0.20]
+  noise_type: "multiplicative"
+
+wce:
+  num_spatial_modes_Kx: 3
+  num_temporal_modes_Kt: 5
+  chaos_order_P: 2
+
+model:
+  branch_sensors: 64
+  branch_hidden_dims: [256, 256, 256]
+  trunk_hidden_dims: [256, 256, 256]
+  chaos_embed_dims: [128, 128]
+  latent_dim_r: 256
+  mean_latent_dim_r: 128
+  order1_latent_dim_r: 128
+  activation: "tanh"
+  use_modified_mlp: true
+  num_fourier_x: 6
+  num_fourier_t: 5
+  transport_aligned_chi: false
+  exact_zero_mode_mass_conservation: true
+
+collocation_and_energy:
+  collocation_scheme: "signed_comp_energy"
+  c_comp: 2.0
+  lambda_eng: 0.5
+  gamma_difficulty_reweight: false
+
+dwr_refinement:
+  qoi_targets: ["Q_st", "Q_T", "Q_loc"]
+  reference_Kt: 7
+  reference_P: 2
+
+training:
+  epochs: 2000
+  batch_size_functions: 16
+  collocation_x: 64
+  collocation_t: 32
+  learning_rate: 1.0e-3
+  ema_decay: 0.999
+  lambda_ic: 10.0
+  parseval_loss: true
+  causal_eps: 1.0
+  order0_weight: 10.0
+  order1_weight: 2.0
+  order2_weight: 1.0
