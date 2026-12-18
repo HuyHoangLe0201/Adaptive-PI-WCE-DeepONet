@@ -98,7 +98,7 @@ def train_allencahn_run(
         latent_dim_r=latent_r,
         mean_latent_dim_r=latent_low,
         order1_latent_dim_r=latent_low,
-        exact_mass_conservation=True,
+        exact_mass_conservation=False,
     ).to(device)
     ema_model = copy.deepcopy(model).eval()
 
@@ -220,7 +220,7 @@ def run_part_3a_and_3b(
 
     for kt_c, p_c in configs:
         idx_c = MultiIndexSet(num_modes_k=kx * kt_c, max_order_p=p_c)
-        tri_c = WickTripleProduct(idx_c).to(device) if p_c >= 2 else None
+        tri_c = WickTripleProduct(idx_c).to(device)
         cname = f"Kt{kt_c}_P{p_c}_J{idx_c.num_indices}"
         feats_c = idx_c.features(device=device)
         orders_c = idx_c.orders.to(device)
@@ -313,8 +313,6 @@ def run_part_3a_and_3b(
         part_3a["dwr_audit"][rname] = {}
 
         for cname, (mdl, idx_c, tri_c, kt_c, p_c) in seed0_models.items():
-            if p_c < 2:
-                continue
             feats_c = idx_c.features(device=device)
             orders_c = idx_c.orders.to(device)
             eps_t = torch.full((n_dwr,), eps_v, device=device)
@@ -337,16 +335,23 @@ def run_part_3a_and_3b(
             q_hat = compute_qois(u_hat, t_grid, loc_mask=lm)
             c_dwr = {}
             for qname in ("Q_st", "Q_T"):
+                if device.type == "cuda":
+                    torch.cuda.synchronize()
+                td0 = time.perf_counter()
                 dwr = estimate_3way_dwr_allencahn(
                     u_act=u_hat, res_act=res_act, u0_col=u0_dwr, idx_act=idx_c, idx_ref=idx_ref,
                     kx=kx, kt_act=kt_c, kt_ref=kt_ref, p_act=p_c, t_rec=t_grid,
                     eps=eps_v, sigma=sig_v, qname=qname, loc_mask=lm, dt=dt_wce,
                     triple_act=tri_c, triple_ref=tri_ref,
                 )
+                if device.type == "cuda":
+                    torch.cuda.synchronize()
+                dwr_s = time.perf_counter() - td0
                 err_nn = float((q_act_ex[qname] - q_hat[qname]).mean().item())
                 err_kt = float((q_ref_ex[qname] - q_act_ex[qname]).mean().item())
                 c_dwr[qname] = {
                     **dwr,
+                    "dwr_wall_s": dwr_s,
                     "err_NN_true": err_nn,
                     "err_Kt_true": err_kt,
                     "I_eff_Kt": dwr["eta_Kt_net"] / err_kt if abs(err_kt) > 1e-12 else float("nan"),
@@ -503,7 +508,7 @@ def run_part_3c_burgers_fix(
 
     out: Dict[str, object] = {"epochs": epochs, "schemes": {}}
     mkeys = ["e_mean", "e_var", "e_ord1", "e_ord2", "B_norm", "B_proj", "rad_frac", "top20_comp_var_err_share"]
-    for sc in ("uniform", "signed_comp_energy"):
+    for sc in ("uniform", "signed_comp", "signed_comp_energy"):
         per_reg: Dict[str, List[Dict[str, float]]] = {r: [] for r, _, _ in regimes}
         tr_times = []
         for s in seeds:

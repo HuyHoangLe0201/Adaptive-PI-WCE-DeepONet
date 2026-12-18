@@ -29,12 +29,12 @@ def _set_style() -> None:
     plt.rcParams.update(
         {
             "font.family": "DejaVu Sans",
-            "font.size": 10.0,
-            "axes.titlesize": 10.5,
-            "axes.labelsize": 10.0,
-            "xtick.labelsize": 9.0,
-            "ytick.labelsize": 9.0,
-            "legend.fontsize": 8.5,
+            "font.size": 10.5,
+            "axes.titlesize": 11.0,
+            "axes.labelsize": 10.5,
+            "xtick.labelsize": 9.5,
+            "ytick.labelsize": 9.5,
+            "legend.fontsize": 9.0,
             "pdf.fonttype": 42,
             "ps.fonttype": 42,
             "axes.spines.top": False,
@@ -50,7 +50,7 @@ def _set_style() -> None:
 
 
 def make_fig1_burgers(m2: dict, m3: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.8))
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6))
 
     schemes = ["uniform", "rad", "unsigned_grad", "signed_comp", "signed_comp_energy"]
     labels = ["Uniform", "RAD", "Unsigned\nGrad", "Signed\nComp", "Signed Comp\n+ Energy"]
@@ -107,9 +107,9 @@ def make_fig1_burgers(m2: dict, m3: dict) -> None:
     ax.bar(xm + 1.5 * wb, s_ood, wb, color=OKABE_VERM, label="Signed Comp + Energy (Bnd)")
 
     for i, val in enumerate(s_id):
-        ax.text(xm[i] - 0.5 * wb, val + 0.015, f"{val:.3f}", ha="center", va="bottom", fontsize=7.0, rotation=90)
+        ax.text(xm[i] - 0.5 * wb, val + 0.015, f"{val:.3f}", ha="center", va="bottom", fontsize=8.5, rotation=90)
     for i, val in enumerate(u_id):
-        ax.text(xm[i] - 1.5 * wb, val + 0.015, f"{val:.3f}", ha="center", va="bottom", fontsize=7.0, rotation=90)
+        ax.text(xm[i] - 1.5 * wb, val + 0.015, f"{val:.3f}", ha="center", va="bottom", fontsize=8.5, rotation=90)
 
     ax.set_xticks(xm)
     ax.set_xticklabels(mlabs)
@@ -124,7 +124,7 @@ def make_fig1_burgers(m2: dict, m3: dict) -> None:
 
 
 def make_fig2_dwr(e12: dict, m2: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.8))
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6))
 
     # Panel A: E12 Part A I_dir vs I_fb across representative truncation shells
     ax = axes[0]
@@ -148,7 +148,7 @@ def make_fig2_dwr(e12: dict, m2: dict) -> None:
     ax.axhline(1.0, color=OKABE_GRAY, linestyle="--", linewidth=1.1, label="Exact effectivity ($I = 1$)")
     ax.axhline(0.0, color=OKABE_GRAY, linestyle=":", linewidth=0.8)
     ax.set_xticks(xc)
-    ax.set_xticklabels([c[3] for c in cases], fontsize=8.5)
+    ax.set_xticklabels([c[3] for c in cases], fontsize=9.0)
     ax.set_ylabel("DWR effectivity index")
     ax.set_ylim(-1.9, 3.3)
     ax.set_title(r"(a) Shell back-reaction correction ($I_{\mathrm{dir}}$ vs. $I_{\mathrm{fb}}$)")
@@ -170,13 +170,13 @@ def make_fig2_dwr(e12: dict, m2: dict) -> None:
     kt_abs = [abs(dwr[r][s][q]["eta_Kt_net"]) * 1e3 for r, s, q, _ in entries]
 
     ax.bar(xe, nn_abs, 0.55, color=OKABE_VERM, label=r"$|\eta_{\mathrm{NN}}^{(1)}|$ (active NN adjoint)")
-    ax.bar(xe, kt_abs, 0.55, bottom=nn_abs, color=OKABE_GREEN, label=r"$|\eta_{K_t}^{\mathrm{net}}|$ (temporal chaos shell)")
+    ax.bar(xe, kt_abs, 0.55, bottom=nn_abs, color=OKABE_GREEN, label=r"$|\eta_{\mathrm{Kt}}^{\mathrm{net}}|$ (temporal chaos shell)")
     for i, (r, s, q, _) in enumerate(entries):
         rec = dwr[r][s][q]["recommended_axis"]
-        ax.text(xe[i], nn_abs[i] + kt_abs[i] + 0.35, f"rec:{rec}", ha="center", va="bottom", fontsize=7.5)
+        ax.text(xe[i], nn_abs[i] + kt_abs[i] + 0.35, f"rec:{rec}", ha="center", va="bottom", fontsize=9.0)
 
     ax.set_xticks(xe)
-    ax.set_xticklabels([e[3] for e in entries], fontsize=8.5)
+    ax.set_xticklabels([e[3] for e in entries], fontsize=9.0)
     ax.set_ylabel(r"Estimated QoI error ($\times 10^{-3}$)")
     ax.set_ylim(0.0, 20.0)
     ax.set_title("(b) Three-way DWR refinement guidance on Burgers GPU")
@@ -188,7 +188,7 @@ def make_fig2_dwr(e12: dict, m2: dict) -> None:
 
 
 def make_fig3_allencahn(m3: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.8))
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6))
     p3a = m3["part_3a_allencahn_adaptive_kt_p"]
     cfgs = ["Kt5_P1_J16", "Kt3_P2_J55", "Kt5_P2_J136"]
     clabs = [r"$K_t=5, P=1$ ($J=16$)", r"$K_t=3, P=2$ ($J=55$)", r"$K_t=5, P=2$ ($J=136$)"]
@@ -208,9 +208,9 @@ def make_fig3_allencahn(m3: dict) -> None:
     ax.set_xlabel("Mean GPU training time (s)")
     ax.set_ylabel(r"Relative error in $Q_{\mathrm{st}}$")
     ax.set_xlim(15, 265)
-    ax.set_ylim(0.04, 0.24)
+    ax.set_ylim(0.01, 0.16)
     ax.set_title("(a) Work-precision Pareto frontier on Allen-Cahn")
-    ax.legend(loc="upper right", fontsize=8.2, ncol=1, frameon=True, framealpha=0.9)
+    ax.legend(loc="upper right", fontsize=8.8, ncol=1, frameon=True, framealpha=0.9)
 
     # Panel B: DWR eta_Kt_net vs err_Kt_true on Q_st showing 3.4x truncation drop
     ax = axes[1]
@@ -227,15 +227,15 @@ def make_fig3_allencahn(m3: dict) -> None:
     est_kt = [dwr[r][c]["Q_st"]["eta_Kt_net"] * 1e3 for r, c, _ in pairs]
     ieff = [dwr[r][c]["Q_st"]["I_eff_Kt"] for r, c, _ in pairs]
 
-    ax.bar(xp - w / 2, true_kt, w, color=OKABE_SKY, label=r"True shell error $e_{K_t}$")
-    ax.bar(xp + w / 2, est_kt, w, color=OKABE_BLUE, label=r"DWR estimate $\eta_{K_t}^{\mathrm{net}}$")
+    ax.bar(xp - w / 2, true_kt, w, color=OKABE_SKY, label=r"True shell error $\Delta Q_{\mathrm{Kt}}$")
+    ax.bar(xp + w / 2, est_kt, w, color=OKABE_BLUE, label=r"DWR estimate $\eta_{\mathrm{Kt}}^{\mathrm{net}}$")
     for i, val in enumerate(est_kt):
-        ax.text(xp[i], max(val, true_kt[i]) + 0.16, f"I={ieff[i]:.2f}", ha="center", va="bottom", fontsize=8.0)
+        ax.text(xp[i], max(val, true_kt[i]) + 0.16, f"I={ieff[i]:.2f}", ha="center", va="bottom", fontsize=9.0)
 
     ax.set_xticks(xp)
     ax.set_xticklabels([p[2] for p in pairs])
     ax.set_ylabel(r"Temporal truncation error ($\times 10^{-3}$)")
-    ax.set_ylim(0.0, 5.6)
+    ax.set_ylim(0.0, 4.6)
     ax.set_title(r"(b) Anisotropic DWR $K_t$-shell prediction on $Q_{\mathrm{st}}$")
     ax.legend(loc="upper left", frameon=True, framealpha=0.9)
 
@@ -245,7 +245,7 @@ def make_fig3_allencahn(m3: dict) -> None:
 
 
 def make_fig4_ouu(m3: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.8))
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6))
     p3b = m3["part_3b_risk_averse_ouu"]
     init_t = p3b["init_truth"]
     surrs = ["Kt5_P1_J16", "Kt3_P2_J55", "Kt5_P2_J136"]
@@ -268,9 +268,9 @@ def make_fig4_ouu(m3: dict) -> None:
     ax.set_xticks(x)
     ax.set_xticklabels(slabs)
     ax.set_ylabel("Objective value")
-    ax.set_ylim(-0.30, 0.20)
+    ax.set_ylim(-0.32, 0.20)
     ax.set_title("(a) Risk-averse OUU objective & moments")
-    ax.legend(loc="upper right", fontsize=7.6, frameon=True, framealpha=0.9)
+    ax.legend(loc="upper right", fontsize=8.6, frameon=True, framealpha=0.9)
 
     # Panel B: Wall-clock runtime comparison (Log scale)
     ax = axes[1]
@@ -287,16 +287,16 @@ def make_fig4_ouu(m3: dict) -> None:
     for i, s in enumerate(surrs):
         sp_w = p3b["surrogates"][s]["speedup_vs_wce_fd"]
         sp_m = p3b["surrogates"][s]["speedup_vs_mc_fd"]
-        ax.text(xs[i] - wb, t_ouu[i] * 1.18, f"{t_ouu[i]:.2f}s", ha="center", va="bottom", fontsize=7.8)
-        ax.text(xs[i] + wb, t_wce[i] * 1.12, f"{sp_w:.0f}x", ha="center", va="bottom", fontsize=7.5, color=OKABE_VERM)
-        ax.text(xs[i], t_mc[i] * 1.12, f"{sp_m:.0f}x", ha="center", va="bottom", fontsize=7.5, color=OKABE_BLUE)
+        ax.text(xs[i] - wb, t_ouu[i] * 1.18, f"{t_ouu[i]:.2f}s", ha="center", va="bottom", fontsize=8.8)
+        ax.text(xs[i] + wb, t_wce[i] * 1.12, f"{sp_w:.0f}x", ha="center", va="bottom", fontsize=8.6, color=OKABE_VERM)
+        ax.text(xs[i], t_mc[i] * 1.12, f"{sp_m:.0f}x", ha="center", va="bottom", fontsize=8.6, color=OKABE_BLUE)
 
     ax.set_xticks(xs)
     ax.set_xticklabels([r"$K_t=5, P=1$", r"$K_t=3, P=2$", r"$K_t=5, P=2$"])
     ax.set_ylabel("Wall-clock time (s, log scale)")
     ax.set_ylim(0.8, 350.0)
-    ax.set_title("(b) End-to-end 150-step OUU runtime & speedup")
-    ax.legend(loc="upper left", fontsize=7.5, frameon=True, framealpha=0.9)
+    ax.set_title("(b) Online 150-step OUU runtime & speedup")
+    ax.legend(loc="upper left", fontsize=8.6, frameon=True, framealpha=0.9)
 
     fig.tight_layout()
     fig.savefig(FIG_DIR / "fig4_ouu_amortization.pdf")
