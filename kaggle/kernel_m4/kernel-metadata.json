@@ -1,0 +1,16 @@
+{
+  "id": "hoangle0201/gap-1-1-milestone-4-strengthening-gpu",
+  "title": "Gap 1.1 Milestone 4 Strengthening GPU",
+  "code_file": "kaggle_run_m4.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [
+    "hoangle0201/gap-1-1-adaptive-wce"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

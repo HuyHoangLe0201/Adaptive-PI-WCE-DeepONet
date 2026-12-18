@@ -134,7 +134,8 @@ def solve_mc_allencahn(
 
         dW_modes = torch.randn((n_mc, kx), device=device, generator=gen, dtype=u.dtype) * sqrt_dt
         dW_x = dW_modes @ e_x.t()
-        u = u_det * torch.exp(sigma * dW_x - 0.5 * (sigma ** 2) * kx * dt)
+        var_rate = (e_x ** 2).sum(dim=-1).unsqueeze(0)
+        u = u_det * torch.exp(sigma * dW_x - 0.5 * (sigma ** 2) * var_rate * dt)
     return u
 
 
@@ -186,7 +187,11 @@ def solve_active_adjoint_allencahn(
     def _adj_rhs(st_t_idx: int, t_val: float, z_cur: torch.Tensor) -> torch.Tensor:
         uc_t = _interp_time(u_act, t_rec, t_val)
         uc2_t = _interp_time(uc2_rec, t_rec, t_val)
-        rhs = z_cur - 3.0 * fast_wick_triple_product(uc2_t, z_cur, triple_act)
+        # Exact Frechet adjoint of C_{P,P}(u) = Pi(u * Pi(u^2))
+        term1 = fast_wick_triple_product(uc2_t, z_cur, triple_act)
+        uz = fast_wick_triple_product(uc_t, z_cur, triple_act)
+        term2 = 2.0 * fast_wick_triple_product(uc_t, uz, triple_act)
+        rhs = z_cur - term1 - term2
         if tgt.numel() > 0:
             rhs.index_add_(1, src, z_cur[:, tgt] * psi_w[:, :, :, st_t_idx])
         if qname == "Q_st":
@@ -311,6 +316,81 @@ def solve_tangent_shell_allencahn(
     return e_shell_all
 
 
+def solve_active_tangent_allencahn(
+    u_act: torch.Tensor,
+    res_act: torch.Tensor,
+    u0_col: torch.Tensor,
+    idx_act: MultiIndexSet,
+    triple_act: WickTripleProduct,
+    kx: int,
+    kt_act: int,
+    t_rec: torch.Tensor,
+    eps: float,
+    sigma: float,
+    dt: float = 4.0e-3,
+) -> torch.Tensor:
+    """Solve forward linearized active-subspace tangent PDE for Allen-Cahn neural error."""
+    bs, j_act, nx, nt_rec = u_act.shape
+    device = u_act.device
+    n_steps = int(round(1.0 / dt))
+    x_grid = torch.linspace(0.0, 1.0, nx + 1, device=device)[:-1]
+    t_all = torch.linspace(0.0, 1.0, n_steps + 1, device=device)
+    psi_all = eval_spacetime_basis(x_grid, t_all, kx, kt_act, t_max=1.0)
+
+    freqs = torch.fft.rfftfreq(nx, d=1.0 / nx, device=device)
+    omega = 2.0 * math.pi * freqs
+    exp_full = torch.exp(-(eps ** 2) * (omega ** 2) * dt)
+
+    tgt = idx_act.coupling_target.to(device)
+    src = idx_act.coupling_source.to(device)
+    mode = idx_act.coupling_mode.to(device)
+    weight = idx_act.coupling_weight.to(device).view(1, -1, 1, 1)
+    psi_w = sigma * weight * psi_all[mode].unsqueeze(0)
+
+    uc_flat = u_act.permute(0, 3, 1, 2).reshape(bs * nt_rec, j_act, nx)
+    uc2_rec = fast_wick_triple_product(uc_flat, uc_flat, triple_act).reshape(
+        bs, nt_rec, j_act, nx
+    ).permute(0, 2, 3, 1)
+
+    e_state = torch.zeros((bs, j_act, nx), device=device, dtype=u_act.dtype)
+    e_state[:, 0] = u0_col - u_act[:, 0, :, 0]
+    if j_act > 1:
+        e_state[:, 1:] = -u_act[:, 1:, :, 0]
+
+    rec_map: Dict[int, List[int]] = {}
+    for oi, tv in enumerate(t_rec.tolist()):
+        rec_map.setdefault(int(round(float(tv) / dt)), []).append(oi)
+    out_rec = torch.zeros((bs, j_act, nx, nt_rec), device=device, dtype=u_act.dtype)
+    for oi in rec_map.get(0, []):
+        out_rec[:, :, :, oi] = e_state
+
+    def _rhs(st_idx: int, tv: float, state: torch.Tensor) -> torch.Tensor:
+        uc_t = _interp_time(u_act, t_rec, tv)
+        uc2_t = _interp_time(uc2_rec, t_rec, tv)
+        r_t = _interp_time(res_act, t_rec, tv)
+        # Exact Frechet derivative of C_{P,P}(u) = Pi(u * Pi(u^2))
+        term1 = fast_wick_triple_product(uc2_t, state, triple_act)
+        uv = fast_wick_triple_product(uc_t, state, triple_act)
+        term2 = 2.0 * fast_wick_triple_product(uc_t, uv, triple_act)
+        rhs_val = state - term1 - term2 - r_t
+        if tgt.numel() > 0:
+            rhs_val.index_add_(1, tgt, state[:, src] * psi_w[:, :, :, st_idx])
+        return rhs_val
+
+    for step in range(n_steps):
+        t0, t1 = step * dt, (step + 1) * dt
+        k1 = _rhs(step, t0, e_state)
+        stage = torch.fft.irfft(torch.fft.rfft(e_state + dt * k1, dim=-1) * exp_full, n=nx, dim=-1)
+        k2 = _rhs(step + 1, t1, stage)
+        e_diff = torch.fft.irfft(
+            torch.fft.rfft(e_state + 0.5 * dt * k1, dim=-1) * exp_full, n=nx, dim=-1
+        )
+        e_state = e_diff + 0.5 * dt * k2
+        for oi in rec_map.get(step + 1, []):
+            out_rec[:, :, :, oi] = e_state
+    return out_rec
+
+
 def _compute_allencahn_nl_act(
     u_state_rec: torch.Tensor,
     triple_ref: WickTripleProduct,
@@ -389,8 +469,23 @@ def estimate_3way_dwr_allencahn(
         eta_pde = torch.trapezoid(integrand_nn, t_rec, dim=1)
         eta_ic = ((u0_col - u_act[:, 0, :, 0]) * z_act[:, 0, :, 0]).mean(dim=1)
         eta_nn = eta_pde + eta_ic
+        e_nn_tan = solve_active_tangent_allencahn(
+            u_act=u_act,
+            res_act=res_act,
+            u0_col=u0_col,
+            idx_act=idx_act,
+            triple_act=triple_act,
+            kx=kx,
+            kt_act=kt_act,
+            t_rec=t_rec,
+            eps=eps,
+            sigma=sigma,
+            dt=dt,
+        )
+        eta_nn_quad = _eval_shell_qois(e_nn_tan[:, 1:], t_rec, loc_mask)[qname]
     else:
         eta_nn = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
+        eta_nn_quad = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
 
     pad = (0,) * (kx * (kt_ref - kt_act))
     act_all_ids = torch.tensor(
@@ -412,6 +507,9 @@ def estimate_3way_dwr_allencahn(
             fb[sname] = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
 
     eta_nn_m = float(eta_nn.mean().item())
+    eta_nn_q_m = float(eta_nn_quad.mean().item())
+    eta_nn_net_m = eta_nn_m + eta_nn_q_m
+    rho_lin = abs(eta_nn_q_m) / (abs(eta_nn_m) + abs(eta_nn_q_m) + 1.0e-12)
     ekt_dir = float(eta_kt.mean().item())
     ep_dir = float(eta_p.mean().item())
     ecorn_dir = float(eta_corner.mean().item())
@@ -421,9 +519,13 @@ def estimate_3way_dwr_allencahn(
     efb_tot = float(fb["shell"].mean().item())
     etot_dir = eta_nn_m + ekt_dir + ep_dir + ecorn_dir
     etot_net = eta_nn_m + ekt_dir + ep_dir + ecorn_dir + efb_tot
+    etot_net_v2 = eta_nn_net_m + ekt_net + ep_net + ecorn_net
 
     return {
         "eta_NN_adj": eta_nn_m,
+        "eta_NN_quad": eta_nn_q_m,
+        "eta_NN_net": eta_nn_net_m,
+        "rho_lin": rho_lin,
         "eta_Kt_direct": ekt_dir,
         "eta_P_direct": ep_dir,
         "eta_corner_direct": ecorn_dir,
@@ -433,5 +535,7 @@ def estimate_3way_dwr_allencahn(
         "eta_fb_total": efb_tot,
         "eta_total_direct": etot_dir,
         "eta_total_net": etot_net,
-        "recommended_axis": recommend_refinement_axis(eta_nn_m, ekt_net, ep_net),
+        "eta_total_net_v2": etot_net_v2,
+        "recommended_axis_v1": recommend_refinement_axis(eta_nn_m, ekt_net, ep_net),
+        "recommended_axis": recommend_refinement_axis(eta_nn_net_m, ekt_net, ep_net),
     }

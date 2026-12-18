@@ -398,6 +398,74 @@ def _compute_burgers_nl_act(
     return nl.reshape(bs, nt_rec, j_ref, nx).permute(0, 2, 3, 1)[:, act_all_ids]
 
 
+def solve_active_tangent_burgers(
+    u_act: torch.Tensor,
+    res_act: torch.Tensor,
+    u0_col: torch.Tensor,
+    idx_act: MultiIndexSet,
+    triple_act: WickTripleProduct,
+    kx: int,
+    kt_act: int,
+    t_rec: torch.Tensor,
+    nu: float,
+    sigma: float,
+    dt: float = 4.0e-3,
+) -> torch.Tensor:
+    """Solve forward linearized active-subspace tangent PDE for neural error e_NN."""
+    bs, j_act, nx, nt_rec = u_act.shape
+    device = u_act.device
+    n_steps = int(round(1.0 / dt))
+    x_grid = torch.linspace(0.0, 1.0, nx + 1, device=device)[:-1]
+    t_all = torch.linspace(0.0, 1.0, n_steps + 1, device=device)
+    psi_all = eval_spacetime_basis(x_grid, t_all, kx, kt_act, t_max=1.0)
+
+    freqs = torch.fft.rfftfreq(nx, d=1.0 / nx, device=device)
+    omega = 2.0 * math.pi * freqs
+    dealias_mask = (freqs.abs() <= (nx // 3)).to(torch.complex64)
+    exp_full = torch.exp(-nu * (omega ** 2) * dt)
+
+    tgt = idx_act.coupling_target.to(device)
+    src = idx_act.coupling_source.to(device)
+    mode = idx_act.coupling_mode.to(device)
+    weight = idx_act.coupling_weight.to(device).view(1, -1, 1, 1)
+    psi_w = sigma * weight * psi_all[mode].unsqueeze(0)
+
+    e_state = torch.zeros((bs, j_act, nx), device=device, dtype=u_act.dtype)
+    e_state[:, 0] = u0_col - u_act[:, 0, :, 0]
+    if j_act > 1:
+        e_state[:, 1:] = -u_act[:, 1:, :, 0]
+
+    rec_map: Dict[int, List[int]] = {}
+    for oi, tv in enumerate(t_rec.tolist()):
+        rec_map.setdefault(int(round(float(tv) / dt)), []).append(oi)
+    out_rec = torch.zeros((bs, j_act, nx, nt_rec), device=device, dtype=u_act.dtype)
+    for oi in rec_map.get(0, []):
+        out_rec[:, :, :, oi] = e_state
+
+    def _rhs(st_idx: int, tv: float, state: torch.Tensor) -> torch.Tensor:
+        uc_t = _interp_time(u_act, t_rec, tv)
+        r_t = _interp_time(res_act, t_rec, tv)
+        prod = fast_wick_triple_product(uc_t, state, triple_act)
+        prod_hat = torch.fft.rfft(prod, dim=-1) * dealias_mask
+        rhs_val = -torch.fft.irfft(1j * omega * prod_hat, n=nx, dim=-1) - r_t
+        if tgt.numel() > 0:
+            rhs_val.index_add_(1, tgt, state[:, src] * psi_w[:, :, :, st_idx])
+        return rhs_val
+
+    for step in range(n_steps):
+        t0, t1 = step * dt, (step + 1) * dt
+        k1 = _rhs(step, t0, e_state)
+        stage = torch.fft.irfft(torch.fft.rfft(e_state + dt * k1, dim=-1) * exp_full, n=nx, dim=-1)
+        k2 = _rhs(step + 1, t1, stage)
+        e_diff = torch.fft.irfft(
+            torch.fft.rfft(e_state + 0.5 * dt * k1, dim=-1) * exp_full, n=nx, dim=-1
+        )
+        e_state = e_diff + 0.5 * dt * k2
+        for oi in rec_map.get(step + 1, []):
+            out_rec[:, :, :, oi] = e_state
+    return out_rec
+
+
 def recommend_refinement_axis(
     eta_nn: float, eta_kt: float, eta_p: float
 ) -> str:
@@ -467,14 +535,29 @@ def estimate_3way_dwr_burgers(
         dt=dt,
     )
 
-    # Neural error indicator eta_NN^(1)
+    # Neural error indicator eta_NN^(1) and second-order active tangent correction eta_NN^(2)
     if res_act is not None:
         integrand_nn = -(res_act * z_act).sum(dim=1).mean(dim=1)
         eta_pde = torch.trapezoid(integrand_nn, t_rec, dim=1)
         eta_ic = ((u0_col - u_act[:, 0, :, 0]) * z_act[:, 0, :, 0]).mean(dim=1)
         eta_nn = eta_pde + eta_ic
+        e_nn_tan = solve_active_tangent_burgers(
+            u_act=u_act,
+            res_act=res_act,
+            u0_col=u0_col,
+            idx_act=idx_act,
+            triple_act=triple_act,
+            kx=kx,
+            kt_act=kt_act,
+            t_rec=t_rec,
+            nu=nu,
+            sigma=sigma,
+            dt=dt,
+        )
+        eta_nn_quad = _eval_shell_qois(e_nn_tan[:, 1:], t_rec, loc_mask)[qname]
     else:
         eta_nn = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
+        eta_nn_quad = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
 
     # Active-mode nonlinear back-reaction from omitted shells
     pad = (0,) * (kx * (kt_ref - kt_act))
@@ -497,6 +580,9 @@ def estimate_3way_dwr_burgers(
             fb[sname] = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
 
     eta_nn_m = float(eta_nn.mean().item())
+    eta_nn_q_m = float(eta_nn_quad.mean().item())
+    eta_nn_net_m = eta_nn_m + eta_nn_q_m
+    rho_lin = abs(eta_nn_q_m) / (abs(eta_nn_m) + abs(eta_nn_q_m) + 1.0e-12)
     ekt_dir = float(eta_kt.mean().item())
     ep_dir = float(eta_p.mean().item())
     ecorn_dir = float(eta_corner.mean().item())
@@ -506,9 +592,13 @@ def estimate_3way_dwr_burgers(
     efb_tot = float(fb["shell"].mean().item())
     etot_dir = eta_nn_m + ekt_dir + ep_dir + ecorn_dir
     etot_net = eta_nn_m + ekt_dir + ep_dir + ecorn_dir + efb_tot
+    etot_net_v2 = eta_nn_net_m + ekt_net + ep_net + ecorn_net
 
     return {
         "eta_NN_adj": eta_nn_m,
+        "eta_NN_quad": eta_nn_q_m,
+        "eta_NN_net": eta_nn_net_m,
+        "rho_lin": rho_lin,
         "eta_Kt_direct": ekt_dir,
         "eta_P_direct": ep_dir,
         "eta_corner_direct": ecorn_dir,
@@ -518,5 +608,7 @@ def estimate_3way_dwr_burgers(
         "eta_fb_total": efb_tot,
         "eta_total_direct": etot_dir,
         "eta_total_net": etot_net,
-        "recommended_axis": recommend_refinement_axis(eta_nn_m, ekt_net, ep_net),
+        "eta_total_net_v2": etot_net_v2,
+        "recommended_axis_v1": recommend_refinement_axis(eta_nn_m, ekt_net, ep_net),
+        "recommended_axis": recommend_refinement_axis(eta_nn_net_m, ekt_net, ep_net),
     }

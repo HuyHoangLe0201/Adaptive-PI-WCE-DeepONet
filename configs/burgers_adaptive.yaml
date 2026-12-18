@@ -34,6 +34,7 @@ collocation_and_energy:
   c_comp: 2.0
   lambda_eng: 0.5
   gamma_difficulty_reweight: false
+  weight_mode0: false # Panel A used epochs=2000, weight_mode0=true
 
 dwr_refinement:
   qoi_targets: ["Q_st", "Q_T", "Q_loc"]
@@ -41,7 +42,7 @@ dwr_refinement:
   reference_P: 2
 
 training:
-  epochs: 2000
+  epochs: 3000
   batch_size_functions: 16
   collocation_x: 64
   collocation_t: 32

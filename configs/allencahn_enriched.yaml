@@ -6,7 +6,7 @@ problem:
   domain_x: [0.0, 1.0]
   domain_t: [0.0, 1.0]
   eps_range: [0.04, 0.12]
-  noise_amplitude_range: [0.05, 0.28]
+  noise_amplitude_range: [0.05, 0.25]
   noise_type: "multiplicative"
 
 wce:
@@ -39,10 +39,10 @@ model:
   use_modified_mlp: true
   num_fourier_x: 6
   num_fourier_t: 5
-  exact_zero_mode_mass_conservation: true
+  exact_zero_mode_mass_conservation: false
 
 training:
-  epochs: 2000
+  epochs: 1500
   batch_size_functions: 16
   collocation_x: 64
   collocation_t: 32

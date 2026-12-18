@@ -45,6 +45,9 @@ def compute_collocation_weights(
     res_sq: torch.Tensor | None = None,
     c_comp: float = 2.0,
     eps: float = 1.0e-8,
+    rba_weights: torch.Tensor | None = None,
+    rba_gamma: float = 0.999,
+    rba_eta: float = 0.01,
 ) -> torch.Tensor:
     """Compute detached unit-mean space-time weights (B, Nx, Nt) for collocation weighting."""
     with torch.no_grad():
@@ -58,6 +61,16 @@ def compute_collocation_weights(
                 raise ValueError("res_sq is required for RAD collocation weighting.")
             r_mag = res_sq.detach().sqrt().clamp_min(1.0e-6)
             w = 0.5 + 0.5 * r_mag / (r_mag.mean() + eps)
+        elif scheme == "rba":
+            # Residual-based attention (Anagnostopoulos et al., CMAME 2024)
+            if rba_weights is not None:
+                w = rba_weights.detach().clamp_min(1.0e-6)
+            else:
+                if res_sq is None:
+                    raise ValueError("res_sq or rba_weights is required for RBA weighting.")
+                r_mag = res_sq.detach().sqrt().clamp_min(1.0e-8)
+                r_max = r_mag.amax(dim=(1, 2), keepdim=True).clamp_min(eps)
+                w = 1.0 + c_comp * (r_mag / r_max)
         elif scheme in ("signed_comp", "signed_comp_energy"):
             c2 = torch.clamp(-du_dx, min=0.0).pow(2)
             w = 1.0 + c_comp * c2 / (c2.mean() + eps)
@@ -110,6 +123,7 @@ def compute_burgers_wce_energy_loss(
     du_dx_bar: torch.Tensor | None = None,
     triple_chunk_size: int = 4096,
     weight_mode0: bool = False,
+    rba_weights: torch.Tensor | None = None,
 ) -> Dict[str, torch.Tensor]:
     """Compute label-free Burgers PI-WCE loss with signed compressive weighting & L_eng."""
     device = u.device
@@ -172,6 +186,7 @@ def compute_burgers_wce_energy_loss(
         du_dx=du_dx_ref,
         res_sq=res_sq_agg,
         c_comp=c_comp,
+        rba_weights=rba_weights,
     )
     if weight_mode0:
         w_modes = w_colloc.unsqueeze(1)

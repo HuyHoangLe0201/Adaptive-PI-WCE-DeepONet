@@ -165,3 +165,152 @@ def test_gamma_viscosity_monotonicity_and_collocation_weights() -> None:
     assert torch.allclose(col["probs"].sum(dim=-1), torch.ones(1), atol=1.0e-5)
     assert (col["probs"] > 0).all()
     assert torch.allclose(col["weights"].mean(dim=-1), torch.ones(1), atol=1.0e-5)
+
+
+def test_exact_allencahn_frechet_adjoint_identity() -> None:
+    from src.diagnostics.dwr_wce import fast_wick_triple_product
+    from src.wce import WickTripleProduct
+
+    torch.manual_seed(77)
+    idx = MultiIndexSet(num_modes_k=6, max_order_p=2)
+    triple = WickTripleProduct(idx)
+    bs, nx = 2, 16
+    u = torch.randn(bs, idx.num_indices, nx, dtype=torch.float64) * 0.25
+    u[:, 0] += 0.6
+    v = torch.randn_like(u)
+    z = torch.randn_like(u)
+
+    # Forward Frechet derivative DC_{P,P}(u)[v] = Pi(v * Pi(u^2)) + 2 Pi(u * Pi(u * v))
+    u2 = fast_wick_triple_product(u, u, triple)
+    uv = fast_wick_triple_product(u, v, triple)
+    d_fwd = fast_wick_triple_product(v, u2, triple) + 2.0 * fast_wick_triple_product(u, uv, triple)
+
+    # Exact adjoint (DC_{P,P}(u))*[z] = Pi(Pi(u^2) * z) + 2 Pi(u * Pi(u * z))
+    uz = fast_wick_triple_product(u, z, triple)
+    d_adj = fast_wick_triple_product(u2, z, triple) + 2.0 * fast_wick_triple_product(u, uz, triple)
+
+    lhs = (d_fwd * z).sum()
+    rhs = (v * d_adj).sum()
+    assert torch.allclose(lhs, rhs, rtol=1.0e-10, atol=1.0e-10)
+
+    # Finite-difference check on C_{P,P}(u + eps * v)
+    eps = 1.0e-6
+    up = u + eps * v
+    um = u - eps * v
+    cp = fast_wick_triple_product(up, fast_wick_triple_product(up, up, triple), triple)
+    cm = fast_wick_triple_product(um, fast_wick_triple_product(um, um, triple), triple)
+    d_fd = (cp - cm) / (2.0 * eps)
+    assert torch.allclose(d_fwd, d_fd, rtol=1.0e-6, atol=1.0e-6)
+
+
+def test_active_tangent_eta_nn_net_and_rba_weights() -> None:
+    from src.diagnostics.dwr_allencahn import (
+        solve_active_tangent_allencahn,
+        solve_classical_wce_allencahn,
+    )
+    from src.diagnostics.dwr_wce import (
+        compute_qois,
+        solve_active_tangent_burgers,
+        solve_classical_wce_burgers,
+    )
+    from src.training.burgers_energy_loss import (
+        compute_collocation_weights,
+        compute_spectral_derivatives,
+    )
+    from src.wce import WickTripleProduct, eval_spacetime_basis
+
+    # 1. RBA weights are positive and unit-mean
+    du = torch.randn(2, 16, 8)
+    rsq = torch.rand(2, 16, 8) + 1.0e-3
+    w_rba = compute_collocation_weights("rba", du, res_sq=rsq, c_comp=2.0)
+    assert (w_rba > 0).all()
+    assert torch.allclose(w_rba.mean(), torch.tensor(1.0), atol=1.0e-5)
+
+    # 2. Burgers active tangent recovers QoI error on a small PDE residual perturbation
+    kx, kt = 2, 2
+    idx = MultiIndexSet(num_modes_k=kx * kt, max_order_p=1)
+    triple = WickTripleProduct(idx)
+    nx, nt = 16, 21
+    x = torch.linspace(0.0, 1.0, nx + 1)[:-1]
+    t = torch.linspace(0.0, 1.0, nt)
+    u0 = sample_periodic_initial_conditions(1, x, generator=torch.Generator().manual_seed(3))
+    nu, sig = 0.06, 0.12
+    u_ref = solve_classical_wce_burgers(u0, nu, sig, idx, triple, kx=kx, kt=kt, dt=5.0e-3, t_record=t)
+    # Perturb stochastic modes slightly so residual is non-zero
+    u_pert = u_ref.clone()
+    u_pert[:, 1:] = 0.85 * u_ref[:, 1:]
+    derivs = compute_spectral_derivatives(u_pert, t)
+    psi = eval_spacetime_basis(x, t, kx, kt, t_max=1.0)
+    forcing = torch.zeros_like(u_pert)
+    tgt, src, mode, wt = (
+        idx.coupling_target,
+        idx.coupling_source,
+        idx.coupling_mode,
+        idx.coupling_weight.view(1, -1, 1, 1),
+    )
+    forcing.index_add_(1, tgt, u_pert[:, src] * (sig * wt * psi[mode].unsqueeze(0)))
+    from src.diagnostics.dwr_wce import fast_wick_triple_product
+    bs, ja = u_pert.shape[0], u_pert.shape[1]
+    conv = fast_wick_triple_product(
+        u_pert.permute(0, 3, 1, 2).reshape(bs * nt, ja, nx),
+        derivs["u_x"].permute(0, 3, 1, 2).reshape(bs * nt, ja, nx),
+        triple,
+    ).reshape(bs, nt, ja, nx).permute(0, 2, 3, 1)
+    res_act = derivs["u_t"] + conv - nu * derivs["u_xx"] - forcing
+    e_tan = solve_active_tangent_burgers(
+        u_pert, res_act, u0, idx, triple, kx=kx, kt_act=kt, t_rec=t, nu=nu, sigma=sig, dt=5.0e-3
+    )
+    err_true = float((u_ref[:, 1:] - u_pert[:, 1:]).norm().item())
+    err_tan_diff = float(((u_ref[:, 1:] - u_pert[:, 1:]) - e_tan[:, 1:]).norm().item())
+    assert err_tan_diff < 0.35 * err_true
+
+    # 3. Allen-Cahn active tangent runs cleanly and tracks perturbed stochastic error
+    idx_ac = MultiIndexSet(num_modes_k=kx * kt, max_order_p=2)
+    triple_ac = WickTripleProduct(idx_ac)
+    eps_ac = 0.08
+    u_ac_ref = solve_classical_wce_allencahn(
+        u0, eps_ac, sig, idx_ac, triple_ac, kx=kx, kt=kt, dt=5.0e-3, t_record=t
+    )
+    u_ac_pert = u_ac_ref.clone()
+    u_ac_pert[:, 1:] = 0.9 * u_ac_ref[:, 1:]
+    d_ac = compute_spectral_derivatives(u_ac_pert, t)
+    f_ac = torch.zeros_like(u_ac_pert)
+    t2, s2, m2, w2 = (
+        idx_ac.coupling_target,
+        idx_ac.coupling_source,
+        idx_ac.coupling_mode,
+        idx_ac.coupling_weight.view(1, -1, 1, 1),
+    )
+    f_ac.index_add_(1, t2, u_ac_pert[:, s2] * (sig * w2 * psi[m2].unsqueeze(0)))
+    flat_ac = u_ac_pert.permute(0, 3, 1, 2).reshape(bs * nt, idx_ac.num_indices, nx)
+    c2 = fast_wick_triple_product(flat_ac, flat_ac, triple_ac)
+    c3 = fast_wick_triple_product(flat_ac, c2, triple_ac).reshape(
+        bs, nt, idx_ac.num_indices, nx
+    ).permute(0, 2, 3, 1)
+    res_ac = d_ac["u_t"] - (eps_ac ** 2) * d_ac["u_xx"] - u_ac_pert + c3 - f_ac
+    e_ac_tan = solve_active_tangent_allencahn(
+        u_ac_pert, res_ac, u0, idx_ac, triple_ac, kx=kx, kt_act=kt, t_rec=t, eps=eps_ac, sigma=sig, dt=5.0e-3
+    )
+    err_ac_true = float((u_ac_ref[:, 1:] - u_ac_pert[:, 1:]).norm().item())
+    err_ac_diff = float(((u_ac_ref[:, 1:] - u_ac_pert[:, 1:]) - e_ac_tan[:, 1:]).norm().item())
+    assert err_ac_diff < 0.40 * err_ac_true
+    q_ref = compute_qois(u_ac_ref, t)["Q_st"].item()
+    assert q_ref > 0.0
+
+
+def test_mc_allencahn_even_kx_ito_drift() -> None:
+    from src.diagnostics.dwr_allencahn import solve_mc_allencahn
+    from src.wce.spacetime_basis import eval_spatial_fourier_basis
+
+    nx = 32
+    x = torch.linspace(0.0, 1.0, nx + 1)[:-1]
+    u0 = torch.full((nx,), 0.05)
+    # With kx=2, e_x = [1, sqrt(2)*cos(2*pi*x)], so sum_k e_k(x)^2 = 1 + 2*cos^2(2*pi*x) != 2.
+    e_x = eval_spatial_fourier_basis(x, 2, domain_length=1.0)
+    var_rate = (e_x ** 2).sum(dim=-1)
+    assert not torch.allclose(var_rate, torch.full_like(var_rate, 2.0))
+    # Small u0 makes u^3 negligible, so exact Ito mean is u0 * exp(t_max) independent of var_rate(x).
+    u_mc = solve_mc_allencahn(u0, eps=0.0, sigma=0.50, n_mc=4000, kx=2, dt=1.0e-2, t_max=0.5, seed=99)
+    exact_mean = 0.05 * math.exp(0.5)
+    rel_mean_err = float(((u_mc.mean(dim=0) - exact_mean).abs() / exact_mean).max().item())
+    assert rel_mean_err < 0.04
