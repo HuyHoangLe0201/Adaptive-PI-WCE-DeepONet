@@ -109,6 +109,7 @@ def compute_burgers_wce_energy_loss(
     u_bar: torch.Tensor | None = None,
     du_dx_bar: torch.Tensor | None = None,
     triple_chunk_size: int = 4096,
+    weight_mode0: bool = False,
 ) -> Dict[str, torch.Tensor]:
     """Compute label-free Burgers PI-WCE loss with signed compressive weighting & L_eng."""
     device = u.device
@@ -172,8 +173,11 @@ def compute_burgers_wce_energy_loss(
         res_sq=res_sq_agg,
         c_comp=c_comp,
     )
-    stoch_mask = (orders_act >= 1).view(1, j_act, 1, 1)
-    w_modes = torch.where(stoch_mask, w_colloc.unsqueeze(1), torch.ones_like(w_colloc.unsqueeze(1)))
+    if weight_mode0:
+        w_modes = w_colloc.unsqueeze(1)
+    else:
+        stoch_mask = (orders_act >= 1).view(1, j_act, 1, 1)
+        w_modes = torch.where(stoch_mask, w_colloc.unsqueeze(1), torch.ones_like(w_colloc.unsqueeze(1)))
     r2_w = r2 * w_modes
 
     # 5. Per-order & causal aggregation

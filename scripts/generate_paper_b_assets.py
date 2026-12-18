@@ -115,7 +115,7 @@ def make_fig1_burgers(m2: dict, m3: dict) -> None:
     ax.set_xticklabels(mlabs)
     ax.set_ylabel("Error / fraction")
     ax.set_ylim(0.0, 0.78)
-    ax.set_title("(b) Mode-0-unweighted fix (3000 epochs, Int & Bnd)")
+    ax.set_title(r"(b) Mode-$\mathbf{0}$-unweighted fix (3000 epochs, Int & Bnd)")
     ax.legend(loc="upper left", ncol=2, frameon=True, framealpha=0.9)
 
     fig.tight_layout()
@@ -129,14 +129,14 @@ def make_fig2_dwr(e12: dict, m2: dict) -> None:
     # Panel A: E12 Part A I_dir vs I_fb across representative truncation shells
     ax = axes[0]
     cases = [
-        ("burgers", "Kt3_P2_J55", "Q_st", "Burg\nKt3P2 Q_st"),
-        ("burgers", "Kt5_P1_J16", "Q_st", "Burg\nKt5P1 Q_st"),
-        ("burgers", "Kt5_P1_J16", "Q_T", "Burg\nKt5P1 Q_T"),
-        ("burgers", "Kt5_P2_J136", "Q_loc", "Burg\nKt5P2 Q_loc"),
-        ("allen_cahn", "Kt3_P2_J55", "Q_st", "AC\nKt3P2 Q_st"),
-        ("allen_cahn", "Kt3_P2_J55", "Q_T", "AC\nKt3P2 Q_T"),
-        ("allen_cahn", "Kt5_P2_J136", "Q_T", "AC\nKt5P2 Q_T"),
-        ("allen_cahn", "Kt5_P2_J136", "Q_loc", "AC\nKt5P2 Q_loc"),
+        ("burgers", "Kt3_P2_J55", "Q_st", "Burgers\n(3,2) $Q_{\\mathrm{st}}$"),
+        ("burgers", "Kt5_P1_J16", "Q_st", "Burgers\n(5,1) $Q_{\\mathrm{st}}$"),
+        ("burgers", "Kt5_P1_J16", "Q_T", "Burgers\n(5,1) $Q_T$"),
+        ("burgers", "Kt5_P2_J136", "Q_loc", "Burgers\n(5,2) $Q_{\\mathrm{loc}}$"),
+        ("allen_cahn", "Kt3_P2_J55", "Q_st", "Allen-Cahn\n(3,2) $Q_{\\mathrm{st}}$"),
+        ("allen_cahn", "Kt3_P2_J55", "Q_T", "Allen-Cahn\n(3,2) $Q_T$"),
+        ("allen_cahn", "Kt5_P2_J136", "Q_T", "Allen-Cahn\n(5,2) $Q_T$"),
+        ("allen_cahn", "Kt5_P2_J136", "Q_loc", "Allen-Cahn\n(5,2) $Q_{\\mathrm{loc}}$"),
     ]
     xc = np.arange(len(cases))
     w = 0.34
@@ -148,7 +148,7 @@ def make_fig2_dwr(e12: dict, m2: dict) -> None:
     ax.axhline(1.0, color=OKABE_GRAY, linestyle="--", linewidth=1.1, label="Exact effectivity ($I = 1$)")
     ax.axhline(0.0, color=OKABE_GRAY, linestyle=":", linewidth=0.8)
     ax.set_xticks(xc)
-    ax.set_xticklabels([c[3] for c in cases], fontsize=9.0)
+    ax.set_xticklabels([c[3] for c in cases], fontsize=8.8)
     ax.set_ylabel("DWR effectivity index")
     ax.set_ylim(-1.9, 3.3)
     ax.set_title(r"(a) Shell back-reaction correction ($I_{\mathrm{dir}}$ vs. $I_{\mathrm{fb}}$)")
@@ -158,29 +158,30 @@ def make_fig2_dwr(e12: dict, m2: dict) -> None:
     ax = axes[1]
     dwr = m2["dwr_audit"]
     entries = [
-        ("ID_nu0.04_sig0.15", "uniform", "Q_st", "Int Unif\nQ_st"),
-        ("ID_nu0.04_sig0.15", "signed_comp_energy", "Q_st", "Int SCE\nQ_st"),
-        ("ID_nu0.04_sig0.15", "uniform", "Q_loc", "Int Unif\nQ_loc"),
-        ("ID_nu0.04_sig0.15", "signed_comp_energy", "Q_loc", "Int SCE\nQ_loc"),
-        ("OOD_nu0.02_sig0.20", "uniform", "Q_st", "Bnd Unif\nQ_st"),
-        ("OOD_nu0.02_sig0.20", "signed_comp_energy", "Q_st", "Bnd SCE\nQ_st"),
+        ("ID_nu0.04_sig0.15", "uniform", "Q_st", "Int Unif.\n$Q_{\\mathrm{st}}$"),
+        ("ID_nu0.04_sig0.15", "signed_comp_energy", "Q_st", "Int S+E\n$Q_{\\mathrm{st}}$"),
+        ("ID_nu0.04_sig0.15", "uniform", "Q_loc", "Int Unif.\n$Q_{\\mathrm{loc}}$"),
+        ("ID_nu0.04_sig0.15", "signed_comp_energy", "Q_loc", "Int S+E\n$Q_{\\mathrm{loc}}$"),
+        ("OOD_nu0.02_sig0.20", "uniform", "Q_st", "Bnd Unif.\n$Q_{\\mathrm{st}}$"),
+        ("OOD_nu0.02_sig0.20", "signed_comp_energy", "Q_st", "Bnd S+E\n$Q_{\\mathrm{st}}$"),
     ]
     xe = np.arange(len(entries))
     nn_abs = [abs(dwr[r][s][q]["eta_NN_adj"]) * 1e3 for r, s, q, _ in entries]
     kt_abs = [abs(dwr[r][s][q]["eta_Kt_net"]) * 1e3 for r, s, q, _ in entries]
 
     ax.bar(xe, nn_abs, 0.55, color=OKABE_VERM, label=r"$|\eta_{\mathrm{NN}}^{(1)}|$ (active NN adjoint)")
-    ax.bar(xe, kt_abs, 0.55, bottom=nn_abs, color=OKABE_GREEN, label=r"$|\eta_{\mathrm{Kt}}^{\mathrm{net}}|$ (temporal chaos shell)")
+    ax.bar(xe, kt_abs, 0.55, bottom=nn_abs, color=OKABE_GREEN, label=r"$|\eta_{K_t}^{\mathrm{net}}|$ (temporal chaos shell)")
     for i, (r, s, q, _) in enumerate(entries):
         rec = dwr[r][s][q]["recommended_axis"]
-        ax.text(xe[i], nn_abs[i] + kt_abs[i] + 0.35, f"rec:{rec}", ha="center", va="bottom", fontsize=9.0)
+        rlab = "$K_t$" if rec == "Kt" else rec
+        ax.text(xe[i], nn_abs[i] + kt_abs[i] + 0.35, f"Axis: {rlab}", ha="center", va="bottom", fontsize=8.8)
 
     ax.set_xticks(xe)
     ax.set_xticklabels([e[3] for e in entries], fontsize=9.0)
     ax.set_ylabel(r"Estimated QoI error ($\times 10^{-3}$)")
     ax.set_ylim(0.0, 20.0)
     ax.set_title("(b) Three-way DWR refinement guidance on Burgers GPU")
-    ax.legend(loc="upper left", frameon=True, framealpha=0.9)
+    ax.legend(loc="upper left", fontsize=10.5, frameon=True, framealpha=0.9)
 
     fig.tight_layout()
     fig.savefig(FIG_DIR / "fig2_dwr_3way_audit.pdf")
@@ -209,17 +210,17 @@ def make_fig3_allencahn(m3: dict) -> None:
     ax.set_ylabel(r"Relative error in $Q_{\mathrm{st}}$")
     ax.set_xlim(15, 265)
     ax.set_ylim(0.01, 0.16)
-    ax.set_title("(a) Work-precision Pareto frontier on Allen-Cahn")
+    ax.set_title("(a) Work-precision Pareto frontier on Allen--Cahn")
     ax.legend(loc="upper right", fontsize=8.8, ncol=1, frameon=True, framealpha=0.9)
 
     # Panel B: DWR eta_Kt_net vs err_Kt_true on Q_st showing 3.4x truncation drop
     ax = axes[1]
     dwr = p3a["dwr_audit"]
     pairs = [
-        ("ID_eps0.08_sig0.12", "Kt3_P2_J55", "Int\nKt3P2"),
-        ("ID_eps0.08_sig0.12", "Kt5_P2_J136", "Int\nKt5P2"),
-        ("OOD_eps0.08_sig0.25", "Kt3_P2_J55", "Bnd\nKt3P2"),
-        ("OOD_eps0.08_sig0.25", "Kt5_P2_J136", "Bnd\nKt5P2"),
+        ("ID_eps0.08_sig0.12", "Kt3_P2_J55", "Int\n(3,2)"),
+        ("ID_eps0.08_sig0.12", "Kt5_P2_J136", "Int\n(5,2)"),
+        ("OOD_eps0.08_sig0.25", "Kt3_P2_J55", "Bnd\n(3,2)"),
+        ("OOD_eps0.08_sig0.25", "Kt5_P2_J136", "Bnd\n(5,2)"),
     ]
     xp = np.arange(len(pairs))
     w = 0.34
@@ -227,17 +228,17 @@ def make_fig3_allencahn(m3: dict) -> None:
     est_kt = [dwr[r][c]["Q_st"]["eta_Kt_net"] * 1e3 for r, c, _ in pairs]
     ieff = [dwr[r][c]["Q_st"]["I_eff_Kt"] for r, c, _ in pairs]
 
-    ax.bar(xp - w / 2, true_kt, w, color=OKABE_SKY, label=r"True shell error $\Delta Q_{\mathrm{Kt}}$")
-    ax.bar(xp + w / 2, est_kt, w, color=OKABE_BLUE, label=r"DWR estimate $\eta_{\mathrm{Kt}}^{\mathrm{net}}$")
+    ax.bar(xp - w / 2, true_kt, w, color=OKABE_SKY, label=r"True shell error $\Delta Q_{K_t}$")
+    ax.bar(xp + w / 2, est_kt, w, color=OKABE_BLUE, label=r"DWR estimate $\eta_{K_t}^{\mathrm{net}}$")
     for i, val in enumerate(est_kt):
-        ax.text(xp[i], max(val, true_kt[i]) + 0.16, f"I={ieff[i]:.2f}", ha="center", va="bottom", fontsize=9.0)
+        ax.text(xp[i], max(val, true_kt[i]) + 0.14, f"$I_{{K_t}}$={ieff[i]:.3f}", ha="center", va="bottom", fontsize=10.5)
 
     ax.set_xticks(xp)
     ax.set_xticklabels([p[2] for p in pairs])
     ax.set_ylabel(r"Temporal truncation error ($\times 10^{-3}$)")
-    ax.set_ylim(0.0, 4.6)
+    ax.set_ylim(0.0, 4.8)
     ax.set_title(r"(b) Anisotropic DWR $K_t$-shell prediction on $Q_{\mathrm{st}}$")
-    ax.legend(loc="upper left", frameon=True, framealpha=0.9)
+    ax.legend(loc="upper left", fontsize=10.5, frameon=True, framealpha=0.9)
 
     fig.tight_layout()
     fig.savefig(FIG_DIR / "fig3_allencahn_work_precision.pdf")
@@ -249,7 +250,7 @@ def make_fig4_ouu(m3: dict) -> None:
     p3b = m3["part_3b_risk_averse_ouu"]
     init_t = p3b["init_truth"]
     surrs = ["Kt5_P1_J16", "Kt3_P2_J55", "Kt5_P2_J136"]
-    slabs = ["Init\n(Truth)", "Kt5_P1\n(J=16)", "Kt3_P2\n(J=55)", "Kt5_P2\n(J=136)"]
+    slabs = ["Init\n(Truth)", "$K_t=5, P=1$\n($J=16$)", "$K_t=3, P=2$\n($J=55$)", "$K_t=5, P=2$\n($J=136$)"]
 
     # Panel A: Initial vs Optimized Mean, SD, and Risk (MC-verified & WCE-verified)
     ax = axes[0]
@@ -262,8 +263,8 @@ def make_fig4_ouu(m3: dict) -> None:
 
     ax.bar(x - w, wce_means, w, color=OKABE_BLUE, label=r"$\mathbb{E}[Q_f]$ (WCE ref)")
     ax.bar(x, wce_sds, w, color=OKABE_ORANGE, label=r"$\mathrm{SD}[Q_f]$ (WCE ref)")
-    ax.bar(x + w, wce_risks, w, color=OKABE_GREEN, label=r"Risk $\mathbb{E}+\mathrm{SD}$ (WCE ref)")
-    ax.plot(x + w, mc_risks, "ko", markersize=5, label=r"Risk $\mathbb{E}+\mathrm{SD}$ (MC-500)")
+    ax.bar(x + w, wce_risks, w, color=OKABE_GREEN, label=r"$\mathcal{R}_{\mathrm{risk}}$ (WCE ref, $\beta_{\mathrm{risk}}=1$)")
+    ax.plot(x + w, mc_risks, "ko", markersize=5, label=r"$\mathcal{R}_{\mathrm{risk}}$ (MC-500, $\beta_{\mathrm{risk}}=1$)")
     ax.axhline(0.0, color=OKABE_GRAY, linewidth=0.9)
     ax.set_xticks(x)
     ax.set_xticklabels(slabs)

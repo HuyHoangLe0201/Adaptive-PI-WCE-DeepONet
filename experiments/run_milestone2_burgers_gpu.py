@@ -193,6 +193,7 @@ def train_single_run(
     triple_product: WickTripleProduct,
     x_grid: torch.Tensor,
     t_grid: torch.Tensor,
+    weight_mode0: bool = False,
 ) -> tuple[torch.nn.Module, float]:
     torch.manual_seed(seed)
     if device.type == "cuda":
@@ -259,6 +260,7 @@ def train_single_run(
             order1_weight=2.0,
             order2_weight=1.0,
             use_triangular_stopgrad=True,
+            weight_mode0=weight_mode0,
         )
         opt.zero_grad()
         losses["total"].backward()
@@ -287,6 +289,7 @@ def main() -> None:
         nargs="+",
         default=["uniform", "rad", "unsigned_grad", "signed_comp", "signed_comp_energy"],
     )
+    parser.add_argument("--weight-mode0", action="store_true")
     args = parser.parse_args()
 
     device = torch.device(args.device if (args.device == "cpu" or torch.cuda.is_available()) else "cpu")
@@ -410,6 +413,7 @@ def main() -> None:
                 triple_product=triple_product,
                 x_grid=x_grid,
                 t_grid=t_grid,
+                weight_mode0=args.weight_mode0,
             )
             train_times.append(tr_s)
             if s == seeds[0] and sc in ("uniform", "signed_comp_energy"):
