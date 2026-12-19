@@ -550,13 +550,24 @@ def estimate_3way_dwr_allencahn(
         dtype=torch.long,
     )
     nl_base = _compute_allencahn_nl_act(u_emb, triple_ref, act_all_ids)
+    if idx_act.p <= 1 and idx_ref.p >= 2:
+        u0_a = u_act[:, :1]
+        u1_a = u_act[:, 1:]
+        c0_a = u0_a ** 3 + 3.0 * u0_a * (u1_a ** 2).sum(dim=1, keepdim=True)
+        c1_a = 3.0 * (u0_a ** 2) * u1_a
+        nl_act_base = torch.cat([c0_a, c1_a], dim=1) if u_act.shape[1] > 1 else c0_a
+    else:
+        nl_act_base = nl_base
     fb = {}
     for sname in ("Kt", "P", "corner", "shell"):
         smask = parts[sname].to(device)
-        if smask.any():
+        use_model_disc = idx_act.p <= 1 and idx_ref.p >= 2 and sname in ("P", "shell")
+        if smask.any() or use_model_disc:
             u_plus = u_emb.clone()
-            u_plus[:, smask] = e_shell[:, smask]
-            delta_nl = _compute_allencahn_nl_act(u_plus, triple_ref, act_all_ids) - nl_base
+            if smask.any():
+                u_plus[:, smask] = e_shell[:, smask]
+            base_nl = nl_act_base if use_model_disc else nl_base
+            delta_nl = _compute_allencahn_nl_act(u_plus, triple_ref, act_all_ids) - base_nl
             integrand = -(delta_nl * z_act).sum(dim=1).mean(dim=1)
             fb[sname] = torch.trapezoid(integrand, t_rec, dim=1)
         else:
@@ -604,4 +615,147 @@ def estimate_3way_dwr_allencahn(
         "eta_total_net_v2": etot_net_v2,
         "recommended_axis_v1": recommend_refinement_axis(eta_nn_m, ekt_net, ep_net),
         "recommended_axis": recommend_refinement_axis(eta_nn_net_m, ekt_net, ep_net),
+    }
+
+
+def run_algorithm1_loop(
+    states_by_node: Dict[tuple[int, int], torch.Tensor],
+    u_ref: torch.Tensor,
+    idx_ref: MultiIndexSet,
+    u0_col: torch.Tensor,
+    eps: float,
+    sigma: float,
+    kx: int,
+    kt_ref: int,
+    t_rec: torch.Tensor,
+    qname: str,
+    tau_qoi: float,
+    loc_mask: torch.Tensor | None = None,
+    res_by_node: Dict[tuple[int, int], torch.Tensor | None] | None = None,
+    start_node: tuple[int, int] = (3, 1),
+    kt_ladder: tuple[int, ...] = (3, 5),
+    p_ladder: tuple[int, ...] = (1, 2),
+    max_iters: int = 4,
+    dt: float = 4.0e-3,
+    triple_ref: WickTripleProduct | None = None,
+) -> Dict[str, object]:
+    """Programmatic while-loop implementation of Algorithm 1 (3-way adaptive DWR).
+
+    Stopping and refinement decisions depend strictly on DWR indicators
+    (`eta_total_net_v2`, `eta_NN_net`, `eta_Kt_net`, `eta_P_net`). The true QoI
+    error `Q(u_ref) - Q(u_cur)` is logged for post-hoc verification only.
+    """
+    from src.diagnostics.dwr_wce import compute_qois
+
+    device = u_ref.device
+    if triple_ref is None:
+        triple_ref = WickTripleProduct(idx_ref).to(device)
+    if loc_mask is None:
+        loc_mask = compute_top20_grad_mask(u_ref[:, 0])
+    q_ref_val = float(compute_qois(u_ref, t_rec, loc_mask=loc_mask)[qname].mean().item())
+
+    cur_kt, cur_p = start_node
+    trace: List[Dict[str, object]] = []
+    converged = False
+    step = 0
+
+    while step < max_iters:
+        node = (cur_kt, cur_p)
+        if node not in states_by_node:
+            trace.append({"step": step, "node": list(node), "action": "missing_node"})
+            break
+        u_cur = states_by_node[node]
+        res_cur = None if res_by_node is None else res_by_node.get(node, None)
+        idx_cur = MultiIndexSet(num_modes_k=kx * cur_kt, max_order_p=cur_p)
+        tri_cur = WickTripleProduct(idx_cur).to(device)
+
+        dwr = estimate_3way_dwr_allencahn(
+            u_act=u_cur,
+            res_act=res_cur,
+            u0_col=u0_col,
+            idx_act=idx_cur,
+            idx_ref=idx_ref,
+            kx=kx,
+            kt_act=cur_kt,
+            kt_ref=kt_ref,
+            p_act=cur_p,
+            t_rec=t_rec,
+            eps=eps,
+            sigma=sigma,
+            qname=qname,
+            loc_mask=loc_mask,
+            dt=dt,
+            triple_act=tri_cur,
+            triple_ref=triple_ref,
+        )
+        q_cur_val = float(compute_qois(u_cur, t_rec, loc_mask=loc_mask)[qname].mean().item())
+        true_err = q_ref_val - q_cur_val
+        eta_tot = float(dwr["eta_total_net_v2"])  # type: ignore[arg-type]
+        rec_axis = str(dwr["recommended_axis"])
+
+        entry: Dict[str, object] = {
+            "step": step,
+            "node": [cur_kt, cur_p],
+            "eta_NN_net": float(dwr["eta_NN_net"]),  # type: ignore[arg-type]
+            "eta_Kt_net": float(dwr["eta_Kt_net"]),  # type: ignore[arg-type]
+            "eta_P_net": float(dwr["eta_P_net"]),  # type: ignore[arg-type]
+            "eta_corner_net": float(dwr["eta_corner_net"]),  # type: ignore[arg-type]
+            "eta_total_net_v2": eta_tot,
+            "true_err": true_err,
+            "effectivity_tot": (eta_tot / true_err) if abs(true_err) > 1.0e-12 else None,
+            "recommended_axis": rec_axis,
+        }
+
+        if abs(eta_tot) <= tau_qoi:
+            entry["action"] = "STOP"
+            trace.append(entry)
+            converged = True
+            break
+
+        # Build ordered candidate axis list based on indicator magnitudes (excluding NN if res_cur is None)
+        axis_scores = [
+            ("Kt", abs(float(dwr["eta_Kt_net"]))),  # type: ignore[arg-type]
+            ("P", abs(float(dwr["eta_P_net"]))),  # type: ignore[arg-type]
+        ]
+        if res_cur is not None:
+            axis_scores.append(("NN", abs(float(dwr["eta_NN_net"]))))  # type: ignore[arg-type]
+        axis_scores.sort(key=lambda item: item[1], reverse=True)
+
+        next_node: tuple[int, int] | None = None
+        chosen_action = "boundary_reached"
+        for axis_name, _score in axis_scores:
+            if axis_name == "Kt":
+                larger_kt = [k for k in kt_ladder if k > cur_kt and (k, cur_p) in states_by_node]
+                if larger_kt:
+                    next_node = (min(larger_kt), cur_p)
+                    chosen_action = f"refine_Kt_to_{next_node[0]}"
+                    break
+            elif axis_name == "P":
+                larger_p = [p for p in p_ladder if p > cur_p and (cur_kt, p) in states_by_node]
+                if larger_p:
+                    next_node = (cur_kt, min(larger_p))
+                    chosen_action = f"refine_P_to_{next_node[1]}"
+                    break
+            elif axis_name == "NN":
+                # Neural refinement stays at current node; stop once surrogate is flagged as bottleneck
+                chosen_action = "refine_NN_stop"
+                next_node = None
+                break
+
+        entry["action"] = chosen_action
+        trace.append(entry)
+        if next_node is None:
+            break
+        cur_kt, cur_p = next_node
+        step += 1
+
+    return {
+        "qname": qname,
+        "tau_qoi": float(tau_qoi),
+        "start_node": list(start_node),
+        "final_node": [cur_kt, cur_p],
+        "converged": converged,
+        "steps_taken": len(trace),
+        "q_ref": q_ref_val,
+        "trace": trace,
     }

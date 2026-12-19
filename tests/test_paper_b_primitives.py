@@ -455,3 +455,109 @@ def test_burgers_second_order_dwr_hessian_improves_effectivity() -> None:
     d2 = _n_burgers(v_tan)
     rem = (_n_burgers(u_d + eps * v_tan) - _n_burgers(u_d) - eps * d1 - (eps ** 2) * d2).abs().max().item()
     assert rem < 1.0e-12
+
+
+def test_allencahn_p1_dwr_order_feedback_sharpness() -> None:
+    from src.diagnostics.dwr_allencahn import (
+        estimate_3way_dwr_allencahn,
+        solve_classical_wce_allencahn,
+    )
+    from src.diagnostics.dwr_wce import compute_qois
+    from src.wce.multi_index import MultiIndexSet
+    from src.wce.wick_hermite import WickTripleProduct
+
+    kx, kt, nx, nt = 3, 3, 32, 21
+    eps_ac, sig, dt = 0.08, 0.25, 8.0e-3
+    x = torch.linspace(0.0, 1.0, nx + 1)[:-1]
+    t = torch.linspace(0.0, 1.0, nt)
+    u0 = sample_periodic_initial_conditions(2, x, generator=torch.Generator().manual_seed(2026))
+
+    idx_act = MultiIndexSet(num_modes_k=kx * kt, max_order_p=1)
+    idx_ref = MultiIndexSet(num_modes_k=kx * kt, max_order_p=2)
+    tri_act = WickTripleProduct(idx_act)
+    tri_ref = WickTripleProduct(idx_ref)
+
+    u_act = solve_classical_wce_allencahn(u0, eps_ac, sig, idx_act, tri_act, kx=kx, kt=kt, dt=dt, t_record=t)
+    u_ref = solve_classical_wce_allencahn(u0, eps_ac, sig, idx_ref, tri_ref, kx=kx, kt=kt, dt=dt, t_record=t)
+    dq_true = float((compute_qois(u_ref, t)["Q_st"] - compute_qois(u_act, t)["Q_st"]).mean().item())
+    assert abs(dq_true) > 1.0e-5
+
+    dwr = estimate_3way_dwr_allencahn(
+        u_act=u_act, res_act=None, u0_col=u0, idx_act=idx_act, idx_ref=idx_ref,
+        kx=kx, kt_act=kt, kt_ref=kt, p_act=1, t_rec=t, eps=eps_ac, sigma=sig,
+        qname="Q_st", dt=dt, triple_act=tri_act, triple_ref=tri_ref,
+    )
+    i_p = float(dwr["eta_P_net"]) / dq_true
+    assert 0.85 <= i_p <= 1.25, f"Expected I_P in [0.85, 1.25], got {i_p:.4f}"
+
+
+def test_mc_burgers_matches_wce_moments() -> None:
+    from src.diagnostics.dwr_wce import solve_classical_wce_burgers, solve_mc_burgers
+    from src.wce.multi_index import MultiIndexSet
+    from src.wce.wick_hermite import WickTripleProduct
+
+    kx, kt, nx, nt = 3, 5, 32, 21
+    nu, sig, dt = 0.04, 0.15, 4.0e-3
+    x = torch.linspace(0.0, 1.0, nx + 1)[:-1]
+    t = torch.linspace(0.0, 1.0, nt)
+    u0 = sample_periodic_initial_conditions(1, x, generator=torch.Generator().manual_seed(17)).squeeze(0)
+
+    idx = MultiIndexSet(num_modes_k=kx * kt, max_order_p=2)
+    tri = WickTripleProduct(idx)
+    u_wce = solve_classical_wce_burgers(u0.unsqueeze(0), nu, sig, idx, tri, kx=kx, kt=kt, dt=dt, t_record=t)[0]
+    wce_mean = u_wce[0]
+    wce_var = (u_wce[1:] ** 2).sum(dim=0)
+
+    mc = solve_mc_burgers(u0, nu=nu, sigma=sig, n_mc=512, kx=kx, dt=dt, t_max=1.0, seed=42, t_record=t, batch_chunk=128)
+    rel_mean = float(((mc["u_mean"] - wce_mean).norm() / (wce_mean.norm() + 1e-12)).item())
+    rel_var = float(((mc["u_var"] - wce_var).norm() / (wce_var.norm() + 1e-12)).item())
+    assert rel_mean < 0.05, f"Burgers MC mean mismatch: {rel_mean:.4f}"
+    assert (mc["u_var"] >= 0.0).all()
+    assert float(mc["u_var"][:, -1].mean().item()) > 0.0
+    assert rel_var < 0.30, f"Burgers MC variance mismatch: {rel_var:.4f}"
+    assert float(mc["Q_st_se"].item()) > 0.0
+
+
+def test_algorithm1_programmatic_loop_terminates() -> None:
+    from src.diagnostics.dwr_allencahn import run_algorithm1_loop, solve_classical_wce_allencahn
+    from src.wce.multi_index import MultiIndexSet
+    from src.wce.wick_hermite import WickTripleProduct
+
+    kx, nx, nt = 2, 16, 11
+    eps_ac, sig, dt = 0.08, 0.20, 1.0e-2
+    x = torch.linspace(0.0, 1.0, nx + 1)[:-1]
+    t = torch.linspace(0.0, 1.0, nt)
+    u0 = sample_periodic_initial_conditions(1, x, generator=torch.Generator().manual_seed(5))
+
+    nodes = [(2, 1), (3, 1), (2, 2), (3, 2)]
+    states = {}
+    for kt_c, p_c in nodes:
+        idx_c = MultiIndexSet(num_modes_k=kx * kt_c, max_order_p=p_c)
+        tri_c = WickTripleProduct(idx_c)
+        states[(kt_c, p_c)] = solve_classical_wce_allencahn(
+            u0, eps_ac, sig, idx_c, tri_c, kx=kx, kt=kt_c, dt=dt, t_record=t
+        )
+    idx_ref = MultiIndexSet(num_modes_k=kx * 3, max_order_p=2)
+    tri_ref = WickTripleProduct(idx_ref)
+    u_ref = states[(3, 2)]
+
+    # Very loose tolerance stops immediately at start_node
+    res_stop = run_algorithm1_loop(
+        states_by_node=states, u_ref=u_ref, idx_ref=idx_ref, u0_col=u0,
+        eps=eps_ac, sigma=sig, kx=kx, kt_ref=3, t_rec=t, qname="Q_st",
+        tau_qoi=1.0, start_node=(2, 1), kt_ladder=(2, 3), p_ladder=(1, 2),
+        max_iters=4, dt=dt, triple_ref=tri_ref,
+    )
+    assert res_stop["converged"] is True
+    assert res_stop["steps_taken"] == 1
+    assert res_stop["final_node"] == [2, 1]
+
+    # Tight tolerance advances along dominant axis and terminates cleanly
+    res_adv = run_algorithm1_loop(
+        states_by_node=states, u_ref=u_ref, idx_ref=idx_ref, u0_col=u0,
+        eps=eps_ac, sigma=sig, kx=kx, kt_ref=3, t_rec=t, qname="Q_st",
+        tau_qoi=1.0e-4, start_node=(2, 1), kt_ladder=(2, 3), p_ladder=(1, 2),
+        max_iters=4, dt=dt, triple_ref=tri_ref,
+    )
+    assert res_adv["steps_taken"] >= 2
+    assert res_adv["final_node"] != [2, 1]

@@ -15,7 +15,7 @@ from typing import Dict, List
 import torch
 
 from src.wce.multi_index import MultiIndexSet
-from src.wce.spacetime_basis import eval_spacetime_basis
+from src.wce.spacetime_basis import eval_spatial_fourier_basis, eval_spacetime_basis
 from src.wce.wick_hermite import WickTripleProduct
 
 
@@ -115,6 +115,150 @@ def solve_classical_wce_burgers(
                 u_rec[:, :, :, out_idx] = u
 
     return u_rec if u_rec is not None else u
+
+
+def solve_mc_burgers(
+    u0: torch.Tensor,
+    nu: float,
+    sigma: float,
+    n_mc: int = 4000,
+    kx: int = 3,
+    dt: float = 2.0e-3,
+    t_max: float = 1.0,
+    seed: int = 42,
+    t_record: torch.Tensor | None = None,
+    batch_chunk: int = 1000,
+    loc_mask: torch.Tensor | None = None,
+) -> Dict[str, torch.Tensor]:
+    """Chunked vectorized exponential-splitting Ito Monte Carlo solver for 1D periodic Burgers.
+
+    Returns mean field `(Nx, Nt_rec)`, unbiased variance `(Nx, Nt_rec)`, and variance-based
+    QoIs `(Q_st, Q_T, Q_loc)` with replicate standard errors `(Q_st_se, Q_T_se, Q_loc_se)`.
+    """
+    device = u0.device
+    dtype = u0.dtype
+    n_x = u0.numel()
+    n_steps = int(round(t_max / dt))
+    if t_record is None:
+        t_record = torch.tensor([t_max], device=device, dtype=dtype)
+    nt_rec = int(t_record.numel())
+
+    x_grid = torch.linspace(0.0, 1.0, n_x + 1, device=device, dtype=dtype)[:-1]
+    e_x = eval_spatial_fourier_basis(x_grid, kx, domain_length=1.0).to(dtype=dtype)  # (Nx, Kx)
+    ito_drift = -0.5 * (sigma ** 2) * dt * (e_x ** 2).sum(dim=-1).unsqueeze(0)  # (1, Nx)
+
+    freqs = torch.fft.rfftfreq(n_x, d=1.0 / n_x, device=device)
+    omega = 2.0 * math.pi * freqs
+    dealias_mask = (freqs.abs() <= (n_x // 3)).to(torch.complex128 if dtype == torch.float64 else torch.complex64)
+    exp_full = torch.exp(-nu * (omega ** 2) * dt).to(dtype=dtype)
+    sqrt_dt = math.sqrt(dt)
+
+    rec_map: Dict[int, List[int]] = {}
+    for oi, tv in enumerate(t_record.detach().cpu().tolist()):
+        rec_map.setdefault(int(round(float(tv) / dt)), []).append(oi)
+
+    # Split n_mc into chunks of at most batch_chunk and at least 4 replicates (when possible) for SE
+    n_rep_target = min(8, n_mc)
+    eff_chunk = max(1, min(batch_chunk, int(math.ceil(n_mc / n_rep_target))))
+    chunk_sizes: List[int] = []
+    rem = n_mc
+    while rem > 0:
+        sz = min(eff_chunk, rem)
+        chunk_sizes.append(sz)
+        rem -= sz
+
+    sum_u = torch.zeros((n_x, nt_rec), device=device, dtype=torch.float64)
+    sum_u2 = torch.zeros((n_x, nt_rec), device=device, dtype=torch.float64)
+    rep_vars: List[torch.Tensor] = []
+
+    for c_idx, sz in enumerate(chunk_sizes):
+        gen = torch.Generator(device=device).manual_seed(seed + c_idx)
+        u = u0.unsqueeze(0).expand(sz, n_x).clone()
+        c_sum = torch.zeros((n_x, nt_rec), device=device, dtype=torch.float64)
+        c_sum2 = torch.zeros((n_x, nt_rec), device=device, dtype=torch.float64)
+
+        for oi in rec_map.get(0, []):
+            ud = u.double()
+            c_sum[:, oi] += ud.sum(dim=0)
+            c_sum2[:, oi] += (ud ** 2).sum(dim=0)
+
+        for step in range(n_steps):
+            u_hat1 = torch.fft.rfft(u, dim=-1) * dealias_mask
+            ux1 = torch.fft.irfft(1j * omega * u_hat1, n=n_x, dim=-1)
+            k1 = -u * ux1
+
+            u_stage = torch.fft.irfft(torch.fft.rfft(u + dt * k1, dim=-1) * exp_full, n=n_x, dim=-1)
+            u_hat2 = torch.fft.rfft(u_stage, dim=-1) * dealias_mask
+            ux2 = torch.fft.irfft(1j * omega * u_hat2, n=n_x, dim=-1)
+            k2 = -u_stage * ux2
+
+            u_det_diff = torch.fft.irfft(
+                torch.fft.rfft(u + 0.5 * dt * k1, dim=-1) * exp_full, n=n_x, dim=-1
+            )
+            u_det = u_det_diff + 0.5 * dt * k2
+
+            dW = torch.randn((sz, kx), device=device, generator=gen, dtype=dtype) * sqrt_dt
+            phi = sigma * (dW @ e_x.t())
+            u = u_det * torch.exp(phi + ito_drift)
+
+            for oi in rec_map.get(step + 1, []):
+                ud = u.double()
+                c_sum[:, oi] += ud.sum(dim=0)
+                c_sum2[:, oi] += (ud ** 2).sum(dim=0)
+
+        sum_u += c_sum
+        sum_u2 += c_sum2
+        if sz > 1:
+            c_mean = c_sum / sz
+            c_var = ((c_sum2 - sz * (c_mean ** 2)) / (sz - 1)).clamp_min(0.0)
+            rep_vars.append(c_var.to(dtype=dtype))
+
+    u_mean_d = sum_u / n_mc
+    denom = max(n_mc - 1, 1)
+    u_var_d = ((sum_u2 - n_mc * (u_mean_d ** 2)) / denom).clamp_min(0.0)
+    u_mean = u_mean_d.to(dtype=dtype)
+    u_var = u_var_d.to(dtype=dtype)
+
+    if loc_mask is None:
+        loc_mask = compute_top20_grad_mask(u_mean.unsqueeze(0))[0]
+    else:
+        loc_mask = loc_mask.to(device=device, dtype=dtype)
+
+    def _q_from_var(v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        if nt_rec > 1:
+            q_st = torch.trapezoid(v.mean(dim=0), t_record, dim=0)
+            q_loc = torch.trapezoid((v * loc_mask).mean(dim=0), t_record, dim=0)
+        else:
+            q_st = v.mean(dim=0)[0]
+            q_loc = (v * loc_mask).mean(dim=0)[0]
+        q_t = v[:, -1].mean(dim=0)
+        return q_st, q_t, q_loc
+
+    q_st, q_t, q_loc = _q_from_var(u_var)
+    if len(rep_vars) >= 2:
+        q_st_r = torch.stack([_q_from_var(rv)[0] for rv in rep_vars])
+        q_t_r = torch.stack([_q_from_var(rv)[1] for rv in rep_vars])
+        q_loc_r = torch.stack([_q_from_var(rv)[2] for rv in rep_vars])
+        inv_sqrt = 1.0 / math.sqrt(len(rep_vars))
+        q_st_se = q_st_r.std(unbiased=True) * inv_sqrt
+        q_t_se = q_t_r.std(unbiased=True) * inv_sqrt
+        q_loc_se = q_loc_r.std(unbiased=True) * inv_sqrt
+    else:
+        zero = torch.zeros((), device=device, dtype=dtype)
+        q_st_se = zero
+        q_t_se = zero
+        q_loc_se = zero
+
+    return {
+        "u_mean": u_mean,
+        "u_var": u_var,
+        "Q_st": q_st,
+        "Q_T": q_t,
+        "Q_loc": q_loc,
+        "Q_st_se": q_st_se,
+        "Q_T_se": q_t_se,
+        "Q_loc_se": q_loc_se,
+    }
 
 
 def compute_top20_grad_mask(u0_mean: torch.Tensor) -> torch.Tensor:
