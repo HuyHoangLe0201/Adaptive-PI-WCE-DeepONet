@@ -7,7 +7,7 @@ Reference implementation, reproducible diagnostics, multi-seed GPU benchmarks, a
 1. **Dynamics-Aligned & Mass-Conserving Separable DeepONet (`src/models/transport_aligned_deeponet.py`, `src/models/burgers_2d_wce.py`, `src/diagnostics/tangent_amplification.py`):**
    - Evaluates periodic trunk features with trigonometric initial-condition lifting and enforces exact zeroth-order spatial mass conservation strictly for conservative 1D and 2D Burgers transport (disabled for non-conservative Allen--Cahn).
    - Restricts adaptive signed compressive collocation weighting exclusively to stochastic Wiener chaos modes ($\lvert \alpha \rvert \ge 1$) while keeping the deterministic mean mode ($\alpha = \mathbf{0}$) unweighted, paired with a scale-invariant second-moment energy regularizer (`src/training/burgers_energy_loss.py`).
-2. **Hybrid Three-Way Dual-Weighted Residual (DWR) Certification & Enriched Cubic Closure (`src/diagnostics/dwr_wce.py`, `src/diagnostics/dwr_allencahn.py`, `src/wce/enriched_cubic.py`):**
+2. **Hybrid Three-Way Dual-Weighted Residual (DWR) Certification & Enriched Cubic Closure (`src/diagnostics/dwr_wce.py`, `src/diagnostics/dwr_allencahn.py`, `src/diagnostics/dwr_burgers_2d.py`, `src/wce/enriched_cubic.py`):**
    - Decomposes target goal functional errors into neural residual optimization error (with a zero-extra-solve second-order PDE-Hessian monitor $\eta_{\mathrm{NN}}^{(2)}$), temporal chaos-shell truncation error ($K_t$), and polynomial chaos-order cutoff error ($P$), incorporating active-mode nonlinear back-reaction and closure-to-Galerkin feedback $\Delta\mathcal{N}_P^{\mathrm{act}}(\hat{u})$.
    - Implements intermediate cubic closure enrichment $\mathcal{C}_{P, Q}(u) = \Pi_{M, P}(u\,\Pi_{M, Q}(u^2))$ ($Q \in \{2, 3, 4\}$) and variational defect indicators $D_{P, Q}(\hat{u})$ at fixed output dimension $J$.
 3. **Differentiable Risk-Averse Optimization Under Uncertainty (`experiments/run_s4_strengthening_gpu.py`, `experiments/run_s5_strengthening_gpu.py`, `experiments/run_s6_strengthening_gpu.py`):**
@@ -22,6 +22,8 @@ Reference implementation, reproducible diagnostics, multi-seed GPU benchmarks, a
 | **1D Stochastic Burgers** (3 seeds, 3000 ep, $J=136$) | `signed_comp_energy` ($e_{\mathrm{mean}}$, $e_{\mathrm{var}}$, $B_{\mathrm{norm}}$) | $0.0234$, $0.2502$ ($-20.9\%$), $+0.0017$ | $0.0514$, $0.3856$ ($-26.6\%$), $-0.0727$ | [run_milestone4_strengthening_gpu.py](experiments/run_milestone4_strengthening_gpu.py) |
 | **1D Burgers vs. 4000-MC** (12 ICs, $N_x=64$) | Observable error reduction (`signed_comp_energy` vs. `uniform`) | $Q_{\mathrm{st}}$: $3.1\times$, $Q_T$: $2.9\times$, $Q_{\mathrm{loc}}$: $2.2\times$ | $Q_{\mathrm{st}}$: $2.3\times$, $Q_T$: $5.4\times$, $Q_{\mathrm{loc}}$: $1.6\times$ | [run_s5_strengthening_gpu.py](experiments/run_s5_strengthening_gpu.py) |
 | **2D Periodic Burgers** (3 seeds, $24\times24\times21$, $J=10$) | `signed_comp` vs. `uniform` ($B_{\mathrm{norm}}$, $Q_{\mathrm{st}}$ / $Q_T$) | $+0.1130$ vs. $-0.1410$ (`+eng`: $+0.0803$, $Q_T$: $0.0369$) | $+0.0066$ vs. $-0.2389$ ($Q_{\mathrm{st}}$: $0.0342$ vs. $0.2389$, $7.0\times$) | [run_s6_strengthening_gpu.py](experiments/run_s6_strengthening_gpu.py) |
+| **2D Burgers 3-Way DWR** (8 ICs, ref $(3,4,2)$, $J_{\mathrm{ref}}=91$) | Clean-shell $I_{\mathrm{fb}}$ & trained $(3,1)$ axis ID | $I_{\mathrm{fb}} \in [0.990, 1.078]$; `Kt` dom. $6/6$ | $I_{\mathrm{fb}} \in [1.136, 1.367]$ (vs. $I_{\mathrm{dir}} \le 6.817$); $11/12$ axis | [run_s7_strengthening_gpu.py](experiments/run_s7_strengthening_gpu.py) |
+| **1D Burgers $T=2.0$ Stress Test** (3 seeds, 2000 ep, 4000-MC) | `signed_comp_energy` vs. `uniform` ($e_{\mathrm{var}}$, $Q_{\mathrm{st}}$, $Q_T$) | $Q_{\mathrm{loc}}$: $0.0215$ vs. $0.2380$ ($11.1\times$); MC $Q_{\mathrm{st}}$: $0.1388$ vs. $0.2338$ | $e_{\mathrm{var}}$: $-22.3\%$ ($0.3834$ vs. $0.4934$); MC $Q_T$: $2.0\times$ ($0.1628$ vs. $0.3232$) | [run_s7_strengthening_gpu.py](experiments/run_s7_strengthening_gpu.py) |
 | **Stochastic Allen--Cahn** (3 seeds, 1500 ep, $Q_{\mathrm{st}}$) | `Kt5_P1_J16` ($36.5\,\mathrm{s}$) vs. `Kt3_P2_J55` ($94.5\,\mathrm{s}$) | $0.0249 \pm 0.0009$ vs. $0.1353 \pm 0.0006$ | $0.0281 \pm 0.0007$ vs. $0.1228 \pm 0.0004$ | [run_milestone3_adaptive_ouu_gpu.py](experiments/run_milestone3_adaptive_ouu_gpu.py) |
 | **Full-Res 3-Way DWR** (12 ICs, $N_x=N_t=64$) | Burgers axis ID & Allen--Cahn effectivities | Burgers: $12/12$ exact axis; AC $I_{K_t} \in [0.983, 1.005]$ | AC $I_P \in [1.011, 1.143]$; per-IC $\mathrm{med}\,\lvert I_{\mathrm{NN}}^{(2)}\rvert \in [0.898, 1.128]$ | [run_s6_strengthening_gpu.py](experiments/run_s6_strengthening_gpu.py) |
 
@@ -36,7 +38,7 @@ Reference implementation, reproducible diagnostics, multi-seed GPU benchmarks, a
 ```text
 .
 ├── configs/                 # Training and evaluation YAML configurations
-├── experiments/             # CPU diagnostic audits (gap_audit/) and GPU suites (milestone1–4, s1, s4–s6)
+├── experiments/             # CPU diagnostic audits (gap_audit/) and GPU suites (milestone1–4, s1, s4–s7)
 ├── scripts/                 # Paper figure & table generation and Kaggle utilities
 ├── src/
 │   ├── diagnostics/         # Tangent amplification and 3-way DWR estimators (Burgers & Allen--Cahn)
@@ -75,6 +77,7 @@ python -m experiments.run_milestone4_strengthening_gpu --device cuda --output-di
 python -m experiments.run_s4_strengthening_gpu --device cuda --output-dir results/s4
 python -m experiments.run_s5_strengthening_gpu --device cuda --output-dir results/s5
 python -m experiments.run_s6_strengthening_gpu --device cuda --output-dir results/s6
+python -m experiments.run_s7_strengthening_gpu --device cuda --out-dir results/s7_strengthening
 ```
 
 ## License

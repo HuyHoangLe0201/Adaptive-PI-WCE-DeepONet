@@ -1,0 +1,16 @@
+{
+  "id": "hoangle0201/gap-1-1-s7-strengthening-gpu",
+  "title": "Gap 1.1 S7 Strengthening GPU",
+  "code_file": "run_s7.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [
+    "hoangle0201/gap-1-1-adaptive-wce"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}
