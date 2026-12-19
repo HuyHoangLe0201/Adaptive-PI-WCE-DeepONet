@@ -127,15 +127,15 @@ def make_fig2_burgers(m2: dict, m3: dict, m4: dict) -> None:
     ax.set_xticklabels(labels_b)
     ax.set_ylabel(r"Relative variance error $e_{\mathrm{var}}$")
     ax.set_ylim(0.0, 0.72)
-    ax.set_title(r"(b) De-confounded Panel B (3000 ep, mode-$\mathbf{0}$ unweighted)")
+    ax.set_title(r"(b) De-confounded Panel B (3000 ep, mode-0 unweighted)")
     ax.legend(loc="upper right", ncol=1, frameon=True, framealpha=0.92, fontsize=8.4)
 
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "fig1_burgers_radial_contraction.pdf")
+    fig.savefig(FIG_DIR / "fig2_burgers_radial_contraction.pdf")
     plt.close(fig)
 
 
-def make_fig3_dwr(e12: dict, m4: dict) -> None:
+def make_fig3_dwr(e12: dict, s4: dict) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.25))
 
     # Panel A: E12 Part A I_dir vs I_fb across representative truncation shells
@@ -166,9 +166,9 @@ def make_fig3_dwr(e12: dict, m4: dict) -> None:
     ax.set_title(r"(a) Shell back-reaction correction ($I_{\mathrm{dir}}$ vs. $I_{\mathrm{fb}}$)")
     ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=8.5)
 
-    # Panel B: Panel B 12-IC Nx=64 DWR audit comparing eta_NN^(1) vs eta_NN^(2) vs eta_Kt^net
+    # Panel B: Panel B 12 CPU-seeded IC Nx=64 DWR audit (full-Hessian eta_NN^(2))
     ax = axes[1]
-    dwr = m4["part_4a_burgers_deconfound_overshoot_dwr"]["panel_b_dwr_audit_12ic_nx64"]
+    dwr = s4["part_s4a_burgers_panelb_dwr_qoi"]["regimes"]
     entries = [
         ("ID_nu0.04_sig0.15", "uniform", "Q_st", "Int\nUnif $Q_{\\mathrm{st}}$"),
         ("ID_nu0.04_sig0.15", "signed_comp_energy", "Q_st", "Int\nS+E $Q_{\\mathrm{st}}$"),
@@ -179,33 +179,33 @@ def make_fig3_dwr(e12: dict, m4: dict) -> None:
     ]
     xe = np.arange(len(entries))
     bw = 0.25
-    e1 = [abs(dwr[r][s][q]["eta_NN_adj"]) * 1e3 for r, s, q, _ in entries]
-    e2 = [abs(dwr[r][s][q]["eta_NN_net"]) * 1e3 for r, s, q, _ in entries]
-    ekt = [abs(dwr[r][s][q]["eta_Kt_net"]) * 1e3 for r, s, q, _ in entries]
+    e1 = [abs(dwr[r][s]["dwr"][q]["eta_NN_adj"]) * 1e3 for r, s, q, _ in entries]
+    e2 = [abs(dwr[r][s]["dwr"][q]["eta_NN_net"]) * 1e3 for r, s, q, _ in entries]
+    ekt = [abs(dwr[r][s]["dwr"][q]["eta_Kt_net"]) * 1e3 for r, s, q, _ in entries]
 
     ax.bar(xe - bw, e1, bw, color=OKABE_SKY, label=r"$|\eta_{\mathrm{NN}}^{(1)}|$ (linear adjoint)")
-    ax.bar(xe, e2, bw, color=OKABE_VERM, label=r"$|\eta_{\mathrm{NN}}^{(2)}|$ (with active tangent)")
+    ax.bar(xe, e2, bw, color=OKABE_VERM, label=r"$|\eta_{\mathrm{NN}}^{(2)}|$ (tangent + Hessian)")
     ax.bar(xe + bw, ekt, bw, color=OKABE_GREEN, label=r"$|\eta_{K_t}^{\mathrm{net}}|$ ($K_t$ shell)")
 
     for i, (r, s, q, _) in enumerate(entries):
-        rec = dwr[r][s][q]["recommended_axis"]
+        rec = dwr[r][s]["dwr"][q]["recommended_axis"]
         rlab = "$K_t$" if rec == "Kt" else rec
         y_top = max(e1[i], e2[i], ekt[i])
-        ax.text(xe[i], y_top + 0.55, rlab, ha="center", va="bottom", fontsize=8.4, fontweight="bold", color=OKABE_NAVY)
+        ax.text(xe[i], y_top + 0.35, rlab, ha="center", va="bottom", fontsize=8.4, fontweight="bold", color=OKABE_NAVY)
 
     ax.set_xticks(xe)
     ax.set_xticklabels([e[3] for e in entries], fontsize=8.4)
     ax.set_ylabel(r"Indicator magnitude ($\times 10^{-3}$)")
-    ax.set_ylim(0.0, 26.8)
+    ax.set_ylim(0.0, 15.0)
     ax.set_title(r"(b) Burgers Panel B 12-IC DWR ($P = P^{\mathrm{ref}} = 2$)")
     ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=8.4)
 
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "fig2_dwr_3way_audit.pdf")
+    fig.savefig(FIG_DIR / "fig3_dwr_3way_audit.pdf")
     plt.close(fig)
 
 
-def make_fig4_allencahn(m3: dict, s1: dict) -> None:
+def make_fig4_allencahn(m3: dict, s4: dict) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(9.8, 3.9))
     p3a = m3["part_3a_allencahn_adaptive_kt_p"]
     cfgs = ["Kt5_P1_J16", "Kt3_P2_J55", "Kt5_P2_J136"]
@@ -245,51 +245,50 @@ def make_fig4_allencahn(m3: dict, s1: dict) -> None:
     ax.set_title("(a) Work-precision Pareto frontier on Allen\u2013Cahn")
     ax.legend(loc="upper right", fontsize=8.0, ncol=1, frameon=True, framealpha=0.92)
 
-    # Panel B: Pure-temporal I_Kt comparison on Q_st (including P=1 pure-temporal fix!)
+    # Panel B: Matched-IC pure-temporal I_Kt comparison on Q_st (Part S4-B)
     ax = axes[1]
-    dwr = p3a["dwr_audit"]
-    pt = s1["allencahn_pure_temporal_p1"]
+    ac_s4 = s4["part_s4b_allencahn_matched_ic_dwr"]["configs"]
     pairs = [
-        ("ID_eps0.08_sig0.12", "Kt5_P1_J16", "Int\n(5,1)", pt["ID_eps0.08_sig0.12"]["Q_st"]["dQ_Kt_pure_P1"]),
-        ("ID_eps0.08_sig0.12", "Kt3_P2_J55", "Int\n(3,2)", dwr["ID_eps0.08_sig0.12"]["Kt3_P2_J55"]["Q_st"]["err_Kt_true"]),
-        ("ID_eps0.08_sig0.12", "Kt5_P2_J136", "Int\n(5,2)", dwr["ID_eps0.08_sig0.12"]["Kt5_P2_J136"]["Q_st"]["err_Kt_true"]),
-        ("OOD_eps0.08_sig0.25", "Kt5_P1_J16", "Bnd\n(5,1)", pt["OOD_eps0.08_sig0.25"]["Q_st"]["dQ_Kt_pure_P1"]),
-        ("OOD_eps0.08_sig0.25", "Kt3_P2_J55", "Bnd\n(3,2)", dwr["OOD_eps0.08_sig0.25"]["Kt3_P2_J55"]["Q_st"]["err_Kt_true"]),
-        ("OOD_eps0.08_sig0.25", "Kt5_P2_J136", "Bnd\n(5,2)", dwr["OOD_eps0.08_sig0.25"]["Kt5_P2_J136"]["Q_st"]["err_Kt_true"]),
+        ("ID_eps0.08_sig0.12", "Kt5_P1", "Int\n(5,1)"),
+        ("ID_eps0.08_sig0.12", "Kt3_P2", "Int\n(3,2)"),
+        ("ID_eps0.08_sig0.12", "Kt5_P2", "Int\n(5,2)"),
+        ("OOD_eps0.08_sig0.25", "Kt5_P1", "Bnd\n(5,1)"),
+        ("OOD_eps0.08_sig0.25", "Kt3_P2", "Bnd\n(3,2)"),
+        ("OOD_eps0.08_sig0.25", "Kt5_P2", "Bnd\n(5,2)"),
     ]
     xp = np.arange(len(pairs))
     w = 0.34
-    true_kt = [tv * 1e3 for _, _, _, tv in pairs]
-    est_kt = [dwr[r][c]["Q_st"]["eta_Kt_net"] * 1e3 for r, c, _, _ in pairs]
-    ieff = [est_kt[i] / max(true_kt[i], 1e-12) for i in range(len(pairs))]
+    true_kt = [ac_s4[c][r]["Q_st"]["dQ_Kt_pure"] * 1e3 for r, c, _ in pairs]
+    est_kt = [ac_s4[c][r]["Q_st"]["eta_Kt_net"] * 1e3 for r, c, _ in pairs]
+    ieff = [ac_s4[c][r]["Q_st"]["I_Kt_net"] for r, c, _ in pairs]
 
     ax.bar(xp - w / 2, true_kt, w, color=OKABE_SKY, label=r"Pure temporal $\Delta Q_{K_t}$")
     ax.bar(xp + w / 2, est_kt, w, color=OKABE_BLUE, label=r"DWR estimate $\eta_{K_t}^{\mathrm{net}}$")
     for i in range(len(pairs)):
-        ax.text(xp[i], max(est_kt[i], true_kt[i]) + 0.14, f"{ieff[i]:.2f}",
+        ax.text(xp[i], max(est_kt[i], true_kt[i]) + 0.12, f"{ieff[i]:.2f}",
                 ha="center", va="bottom", fontsize=8.3, color=OKABE_NAVY)
 
     ax.set_xticks(xp)
     ax.set_xticklabels([p[2] for p in pairs])
     ax.set_ylabel(r"Temporal truncation error ($\times 10^{-3}$)")
-    ax.set_ylim(0.0, 5.1)
-    ax.set_title(r"(b) Pure-temporal $K_t$-shell effectivity $I_{K_t}$ on $Q_{\mathrm{st}}$")
+    ax.set_ylim(0.0, 3.6)
+    ax.set_title(r"(b) Matched-IC $K_t$-shell effectivity $I_{K_t}$ on $Q_{\mathrm{st}}$")
     ax.legend(loc="upper left", fontsize=8.6, frameon=True, framealpha=0.92)
 
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "fig3_allencahn_work_precision.pdf")
+    fig.savefig(FIG_DIR / "fig4_allencahn_work_precision.pdf")
     plt.close(fig)
 
 
-def make_fig5_ouu(m4: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(9.8, 3.9))
-    c = m4["part_4c_nonlinear_interior_ouu"]
+def make_fig5_ouu(s4: dict) -> None:
+    fig, axes = plt.subplots(1, 2, figsize=(9.9, 3.9))
+    c = s4["part_s4c_fair_ouu"]
     betas = c["betas"]
 
-    # Panel A: Surrogate relative risk error across 5-query Pareto sweep (P=2 vs P=1!) + AD/FD/Surrogate true risk
+    # Panel A: Surrogate relative risk error across 5-query Pareto sweep (L-BFGS-B, 5/5 interior)
     ax = axes[0]
-    err_p1 = [r["rel_surr_err"] * 100.0 for r in c["surrogate_sweeps"]["Kt5_P1"]]
-    err_p2 = [r["rel_surr_err"] * 100.0 for r in c["surrogate_sweeps"]["Kt5_P2"]]
+    err_p1 = [r["rel_surr_err"] * 100.0 for r in c["methods"]["surr_P1_lbfgs"]]
+    err_p2 = [r["rel_surr_err"] * 100.0 for r in c["methods"]["surr_P2_lbfgs"]]
     ax.plot(betas, err_p1, "s--", color=OKABE_ORANGE, lw=1.9, ms=6.5, label=r"Surrogate $K_t=5, P=1$ ($J=16$)")
     ax.plot(betas, err_p2, "o-", color=OKABE_BLUE, lw=1.9, ms=6.5, label=r"Surrogate $K_t=5, P=2$ ($J=136$)")
     for b, v1, v2 in zip(betas, err_p1, err_p2):
@@ -302,33 +301,46 @@ def make_fig5_ouu(m4: dict) -> None:
     ax.set_title("(a) Nonlinear OUU surrogate risk fidelity (5/5 interior)")
     ax.legend(loc="upper right", fontsize=8.6, frameon=True, framealpha=0.92)
 
-    # Panel B: Actual executed 5-query total wall-clock runtime (NO extrapolated timings!)
+    # Panel B: Executed 5-query total wall-clock runtime (L-BFGS-B vs calibrated FD-WCE)
     ax = axes[1]
-    tots = c["totals_5query"]
-    methods = ["Diff. OUU\n$(5, 1)$", "Diff. OUU\n$(5, 2)$", "L-BFGS-B\nAD-WCE $(5, 2)$", "L-BFGS-B\nFD-WCE $(7, 2)$"]
-    vals = [tots["surr_P1_s"], tots["surr_P2_s"], tots["wce_ad_s"], tots["wce_fd_s"]]
-    cols = [OKABE_GREEN, OKABE_BLUE, OKABE_SKY, OKABE_VERM]
+    tots = c["totals_5query_s"]
+    spd = c["speedups"]
+    methods = [
+        "Diff. OUU\n$(5,2)$\nL-BFGS-B",
+        "Diff. OUU\n$(5,2)$\nAdam-150",
+        "AD-WCE\n$(5,2)$\nL-BFGS-B",
+        "FD-WCE\n$(5,2)$\n$\\epsilon=10^{-3}$",
+        "FD-WCE\n$(7,2)$\n$\\epsilon=10^{-3}$",
+    ]
+    vals = [
+        tots["surr_P2_lbfgs"],
+        tots["surr_P2_adam"],
+        tots["wce_ad_52"],
+        tots["wce_fd_52_eps1e3"],
+        tots["wce_fd_72_eps1e3"],
+    ]
+    cols = [OKABE_GREEN, OKABE_BLUE, OKABE_SKY, OKABE_ORANGE, OKABE_VERM]
     xm = np.arange(len(methods))
-    bars = ax.bar(xm, vals, 0.56, color=cols, edgecolor="black", linewidth=0.5)
+    bars = ax.bar(xm, vals, 0.58, color=cols, edgecolor="black", linewidth=0.5)
     for bar, v in zip(bars, vals):
-        ax.text(bar.get_x() + bar.get_width() / 2, v * 1.04, f"{v:.1f} s",
-                ha="center", va="bottom", fontsize=8.7, fontweight="bold", color=OKABE_NAVY)
+        ax.text(bar.get_x() + bar.get_width() / 2, v + 1.8, f"{v:.1f} s",
+                ha="center", va="bottom", fontsize=8.2, fontweight="bold", color=OKABE_NAVY)
     ax.set_xticks(xm)
-    ax.set_xticklabels(methods, fontsize=8.6)
+    ax.set_xticklabels(methods, fontsize=7.9)
     ax.set_ylabel("Total 5-query wall-clock time (s)")
-    ax.set_ylim(0.0, 140.0)
+    ax.set_ylim(0.0, 86.0)
     ax.set_title("(b) Executed 5-query nonlinear OUU runtime")
-    # Small annotation noting exact speedups
     ax.text(
-        0.04, 0.92,
-        f"vs. AD-WCE: {tots['speedup_P1_vs_ad']:.2f}$\\times$ $(5,1)$ / {tots['speedup_P2_vs_ad']:.2f}$\\times$ $(5,2)$\n"
-        f"vs. FD-WCE: {tots['speedup_P1_vs_fd']:.1f}$\\times$ $(5,1)$ / {tots['speedup_P2_vs_fd']:.1f}$\\times$ $(5,2)$",
-        transform=ax.transAxes, fontsize=8.2, va="top", ha="left",
+        0.04, 0.94,
+        f"$(5,2)$ L-BFGS-B speedup:\n"
+        f"{spd['P2_lbfgs_vs_ad52']:.1f}$\\times$ vs. AD-WCE $(5,2)$\n"
+        f"{spd['P2_lbfgs_vs_fd52']:.1f}$\\times$ vs. FD-WCE $(5,2)$",
+        transform=ax.transAxes, fontsize=8.0, va="top", ha="left",
         bbox=dict(boxstyle="round,pad=0.28", fc="#F8FAFC", ec="#CBD5E1", lw=0.7),
     )
 
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "fig4_ouu_amortization.pdf")
+    fig.savefig(FIG_DIR / "fig5_ouu_amortization.pdf")
     plt.close(fig)
 
 
@@ -345,12 +357,23 @@ def main() -> None:
         (ROOT / "results" / "kaggle_m4_download" / "summary_milestone4_strengthening.json").read_text(encoding="utf-8")
     )
     e12 = json.loads((ROOT / "results" / "gap_audit" / "e12_dwr_3way_decomposition.json").read_text(encoding="utf-8"))
-    s1 = json.loads((ROOT / "results" / "s1_cpu_diagnostics" / "summary_s1_cpu.json").read_text(encoding="utf-8"))
+    s4 = json.loads((ROOT / "results" / "kaggle_s4_download" / "summary_s4_strengthening.json").read_text(encoding="utf-8"))
+
+    # Remove legacy overlapping figure filenames so paper/figures/ holds exactly fig1..fig5
+    for old_name in (
+        "fig1_burgers_radial_contraction.pdf",
+        "fig2_dwr_3way_audit.pdf",
+        "fig3_allencahn_work_precision.pdf",
+        "fig4_ouu_amortization.pdf",
+    ):
+        old_p = FIG_DIR / old_name
+        if old_p.exists():
+            old_p.unlink()
 
     make_fig2_burgers(m2, m3, m4)
-    make_fig3_dwr(e12, m4)
-    make_fig4_allencahn(m3, s1)
-    make_fig5_ouu(m4)
+    make_fig3_dwr(e12, s4)
+    make_fig4_allencahn(m3, s4)
+    make_fig5_ouu(s4)
     for f in sorted(FIG_DIR.glob("*.pdf")):
         print(f"{f.name}: {f.stat().st_size} bytes")
 

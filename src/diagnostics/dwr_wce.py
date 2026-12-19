@@ -535,11 +535,13 @@ def estimate_3way_dwr_burgers(
         dt=dt,
     )
 
-    # Neural error indicator eta_NN^(1) and second-order active tangent correction eta_NN^(2)
+    # Neural error indicator eta_NN^(1) and second-order active tangent + PDE-Hessian correction eta_NN^(2)
     if res_act is not None:
         integrand_nn = -(res_act * z_act).sum(dim=1).mean(dim=1)
         eta_pde = torch.trapezoid(integrand_nn, t_rec, dim=1)
         eta_ic = ((u0_col - u_act[:, 0, :, 0]) * z_act[:, 0, :, 0]).mean(dim=1)
+        if u_act.shape[1] > 1:
+            eta_ic = eta_ic + ((-u_act[:, 1:, :, 0]) * z_act[:, 1:, :, 0]).sum(dim=1).mean(dim=1)
         eta_nn = eta_pde + eta_ic
         e_nn_tan = solve_active_tangent_burgers(
             u_act=u_act,
@@ -555,9 +557,21 @@ def estimate_3way_dwr_burgers(
             dt=dt,
         )
         eta_nn_quad = _eval_shell_qois(e_nn_tan[:, 1:], t_rec, loc_mask)[qname]
+        # Free O(||e_NN||^2) PDE-Hessian contraction: 0.5 * D^2 N_act(u)[e_tan, e_tan] = 0.5 * d_x Pi_act(e_tan^2)
+        bs, ja, nx, nt_rec = e_nn_tan.shape
+        freqs = torch.fft.rfftfreq(nx, d=1.0 / nx, device=device)
+        omega = 2.0 * math.pi * freqs
+        dealias_mask = (freqs.abs() <= (nx // 3)).to(torch.complex64)
+        e_flat = e_nn_tan.permute(0, 3, 1, 2).reshape(bs * nt_rec, ja, nx)
+        e2_flat = fast_wick_triple_product(e_flat, e_flat, triple_act)
+        e2 = e2_flat.reshape(bs, nt_rec, ja, nx).permute(0, 2, 3, 1)
+        e2_hat = torch.fft.rfft(e2, dim=2) * dealias_mask.view(1, 1, -1, 1)
+        nl_hess = 0.5 * torch.fft.irfft(1j * omega.view(1, 1, -1, 1) * e2_hat, n=nx, dim=2)
+        eta_nn_hess = torch.trapezoid(-(nl_hess * z_act).sum(dim=1).mean(dim=1), t_rec, dim=1)
     else:
         eta_nn = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
         eta_nn_quad = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
+        eta_nn_hess = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
 
     # Active-mode nonlinear back-reaction from omitted shells
     pad = (0,) * (kx * (kt_ref - kt_act))
@@ -579,10 +593,17 @@ def estimate_3way_dwr_burgers(
         else:
             fb[sname] = torch.zeros(u_act.shape[0], device=device, dtype=u_act.dtype)
 
+    eta_nn_v2_ic = eta_nn + eta_nn_quad + eta_nn_hess
+    eta_nn_ho_ic = eta_nn_quad + eta_nn_hess
+    rho_lin_ic = eta_nn_ho_ic.abs() / (eta_nn.abs() + eta_nn_ho_ic.abs() + 1.0e-12)
+
     eta_nn_m = float(eta_nn.mean().item())
     eta_nn_q_m = float(eta_nn_quad.mean().item())
-    eta_nn_net_m = eta_nn_m + eta_nn_q_m
-    rho_lin = abs(eta_nn_q_m) / (abs(eta_nn_m) + abs(eta_nn_q_m) + 1.0e-12)
+    eta_nn_h_m = float(eta_nn_hess.mean().item())
+    eta_nn_net_m = float(eta_nn_v2_ic.mean().item())
+    eta_nn_net_abs_m = float(eta_nn_v2_ic.abs().mean().item())
+    rho_lin = abs(eta_nn_q_m + eta_nn_h_m) / (abs(eta_nn_m) + abs(eta_nn_q_m + eta_nn_h_m) + 1.0e-12)
+    rho_lin_ic_m = float(rho_lin_ic.mean().item())
     ekt_dir = float(eta_kt.mean().item())
     ep_dir = float(eta_p.mean().item())
     ecorn_dir = float(eta_corner.mean().item())
@@ -597,8 +618,11 @@ def estimate_3way_dwr_burgers(
     return {
         "eta_NN_adj": eta_nn_m,
         "eta_NN_quad": eta_nn_q_m,
+        "eta_NN_hess": eta_nn_h_m,
         "eta_NN_net": eta_nn_net_m,
+        "eta_NN_net_abs_mean": eta_nn_net_abs_m,
         "rho_lin": rho_lin,
+        "rho_lin_ic_mean": rho_lin_ic_m,
         "eta_Kt_direct": ekt_dir,
         "eta_P_direct": ep_dir,
         "eta_corner_direct": ecorn_dir,

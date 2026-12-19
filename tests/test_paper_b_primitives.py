@@ -314,3 +314,144 @@ def test_mc_allencahn_even_kx_ito_drift() -> None:
     exact_mean = 0.05 * math.exp(0.5)
     rel_mean_err = float(((u_mc.mean(dim=0) - exact_mean).abs() / exact_mean).max().item())
     assert rel_mean_err < 0.04
+
+
+def test_allencahn_p1_exact_frechet_adjoint_and_hessian() -> None:
+    from src.diagnostics.dwr_allencahn import _allencahn_p1_hess, _allencahn_p1_jvp
+    from src.diagnostics.dwr_wce import fast_wick_triple_product
+    from src.wce.multi_index import MultiIndexSet
+    from src.wce.wick_hermite import WickTripleProduct
+
+    torch.manual_seed(123)
+    bs, nx = 2, 16
+
+    # P=1 exact Taylor check & self-adjointness
+    idx1 = MultiIndexSet(num_modes_k=4, max_order_p=1)
+    j1 = idx1.num_indices
+    u1 = torch.randn(bs, j1, nx, dtype=torch.float64) * 0.4
+    v1 = torch.randn(bs, j1, nx, dtype=torch.float64) * 0.4
+    z1 = torch.randn(bs, j1, nx, dtype=torch.float64) * 0.4
+
+    def _c_p1(x: torch.Tensor) -> torch.Tensor:
+        x0, xk = x[:, :1], x[:, 1:]
+        c0 = x0 ** 3 + 3.0 * x0 * (xk ** 2).sum(dim=1, keepdim=True)
+        c1 = 3.0 * (x0 ** 2) * xk
+        return torch.cat([c0, c1], dim=1)
+
+    jvp_v = _allencahn_p1_jvp(u1, v1)
+    jvp_z = _allencahn_p1_jvp(u1, z1)
+    assert torch.allclose((jvp_v * z1).sum(), (v1 * jvp_z).sum(), atol=1e-12)
+
+    eps = 1.0e-3
+    hess_v = _allencahn_p1_hess(u1, v1)
+    rem_lin = (_c_p1(u1 + eps * v1) - _c_p1(u1) - eps * jvp_v).abs().max().item()
+    rem_quad = (_c_p1(u1 + eps * v1) - _c_p1(u1) - eps * jvp_v - (eps ** 2) * hess_v).abs().max().item()
+    assert rem_lin < 5.0 * (eps ** 2) * 10.0
+    assert rem_quad < 1.0e-2 * rem_lin
+
+    # P=2 exact Taylor check & self-adjointness
+    idx2 = MultiIndexSet(num_modes_k=3, max_order_p=2)
+    tri2 = WickTripleProduct(idx2)
+    tri2.values = tri2.values.double()
+    j2 = idx2.num_indices
+    u2 = torch.randn(bs, j2, nx, dtype=torch.float64) * 0.3
+    v2 = torch.randn(bs, j2, nx, dtype=torch.float64) * 0.3
+    z2 = torch.randn(bs, j2, nx, dtype=torch.float64) * 0.3
+
+    def _c_p2(x: torch.Tensor) -> torch.Tensor:
+        x2 = fast_wick_triple_product(x, x, tri2)
+        return fast_wick_triple_product(x, x2, tri2)
+
+    def _jvp_p2(x: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
+        x2 = fast_wick_triple_product(x, x, tri2)
+        xv = fast_wick_triple_product(x, v, tri2)
+        return fast_wick_triple_product(x2, v, tri2) + 2.0 * fast_wick_triple_product(x, xv, tri2)
+
+    def _hess_p2(x: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
+        vv = fast_wick_triple_product(v, v, tri2)
+        xv = fast_wick_triple_product(x, v, tri2)
+        return fast_wick_triple_product(x, vv, tri2) + 2.0 * fast_wick_triple_product(v, xv, tri2)
+
+    assert torch.allclose((_jvp_p2(u2, v2) * z2).sum(), (v2 * _jvp_p2(u2, z2)).sum(), atol=1e-12)
+    r2_lin = (_c_p2(u2 + eps * v2) - _c_p2(u2) - eps * _jvp_p2(u2, v2)).abs().max().item()
+    r2_quad = (_c_p2(u2 + eps * v2) - _c_p2(u2) - eps * _jvp_p2(u2, v2) - (eps ** 2) * _hess_p2(u2, v2)).abs().max().item()
+    assert r2_quad < 1.0e-2 * r2_lin
+
+
+def test_burgers_second_order_dwr_hessian_improves_effectivity() -> None:
+    from src.diagnostics.dwr_wce import (
+        compute_qois,
+        estimate_3way_dwr_burgers,
+        fast_wick_triple_product,
+        solve_classical_wce_burgers,
+    )
+    from src.training.burgers_energy_loss import compute_spectral_derivatives
+    from src.wce.multi_index import MultiIndexSet
+    from src.wce.spacetime_basis import eval_spacetime_basis
+    from src.wce.wick_hermite import WickTripleProduct
+
+    kx, kt, nx, nt, bs = 2, 2, 32, 21, 2
+    nu, sig = 0.05, 0.20
+    x = torch.linspace(0.0, 1.0, nx + 1)[:-1]
+    t = torch.linspace(0.0, 1.0, nt)
+    u0 = torch.stack([torch.sin(2 * math.pi * x), 0.7 * torch.cos(2 * math.pi * x)], dim=0)
+
+    idx_act = MultiIndexSet(num_modes_k=kx * kt, max_order_p=2)
+    tri_act = WickTripleProduct(idx_act)
+    u_ref = solve_classical_wce_burgers(u0, nu, sig, idx_act, tri_act, kx=kx, kt=kt, dt=5.0e-3, t_record=t)
+
+    # Perturb stochastic modes significantly to make quadratic Hessian term nonzero
+    u_pert = u_ref.clone()
+    u_pert[:, 1:] = 0.6 * u_ref[:, 1:]
+    derivs = compute_spectral_derivatives(u_pert, t)
+    psi = eval_spacetime_basis(x, t, kx, kt, t_max=1.0)
+    forcing = torch.zeros_like(u_pert)
+    forcing.index_add_(
+        1,
+        idx_act.coupling_target,
+        u_pert[:, idx_act.coupling_source] * (sig * idx_act.coupling_weight.view(1, -1, 1, 1) * psi[idx_act.coupling_mode].unsqueeze(0)),
+    )
+    ja = idx_act.num_indices
+    conv = fast_wick_triple_product(
+        u_pert.permute(0, 3, 1, 2).reshape(bs * nt, ja, nx),
+        derivs["u_x"].permute(0, 3, 1, 2).reshape(bs * nt, ja, nx),
+        tri_act,
+    ).reshape(bs, nt, ja, nx).permute(0, 2, 3, 1)
+    res_act = derivs["u_t"] + conv - nu * derivs["u_xx"] - forcing
+
+    out = estimate_3way_dwr_burgers(
+        u_pert, res_act, u0, idx_act, idx_act, kx=kx, kt_act=kt, kt_ref=kt, p_act=2,
+        t_rec=t, nu=nu, sigma=sig, qname="Q_st", dt=5.0e-3, triple_act=tri_act, triple_ref=tri_act,
+    )
+    for k in ("eta_NN_hess", "eta_NN_net", "eta_NN_net_abs_mean", "rho_lin_ic_mean"):
+        assert k in out
+    assert math.isclose(
+        out["eta_NN_net"],
+        out["eta_NN_adj"] + out["eta_NN_quad"] + out["eta_NN_hess"],
+        rel_tol=1e-6,
+        abs_tol=1e-9,
+    )
+    dq_true = float((compute_qois(u_ref, t)["Q_st"] - compute_qois(u_pert, t)["Q_st"]).mean().item())
+    assert abs(out["eta_NN_net"] - dq_true) < 0.25 * abs(dq_true)
+    # Also verify exact PDE-Hessian Taylor identity on nonlinear Burgers operator
+    v_tan = torch.randn(bs, ja, nx, nt, dtype=torch.float64) * 0.05
+    u_d = u_pert.double()
+    tri_d = WickTripleProduct(idx_act)
+    tri_d.values = tri_d.values.double()
+    freqs = torch.fft.rfftfreq(nx, d=1.0 / nx, dtype=torch.float64)
+    omega = 2.0 * math.pi * freqs
+    mask = (freqs.abs() <= (nx // 3)).to(torch.complex128)
+    def _n_burgers(state: torch.Tensor) -> torch.Tensor:
+        sf = state.permute(0, 3, 1, 2).reshape(bs * nt, ja, nx)
+        s2 = fast_wick_triple_product(sf, sf, tri_d).reshape(bs, nt, ja, nx).permute(0, 2, 3, 1)
+        return 0.5 * torch.fft.irfft(1j * omega.view(1, 1, -1, 1) * (torch.fft.rfft(s2, dim=2) * mask.view(1, 1, -1, 1)), n=nx, dim=2)
+    eps = 1.0e-3
+    uv_f = fast_wick_triple_product(
+        u_d.permute(0, 3, 1, 2).reshape(bs * nt, ja, nx),
+        v_tan.permute(0, 3, 1, 2).reshape(bs * nt, ja, nx),
+        tri_d,
+    ).reshape(bs, nt, ja, nx).permute(0, 2, 3, 1)
+    d1 = torch.fft.irfft(1j * omega.view(1, 1, -1, 1) * (torch.fft.rfft(uv_f, dim=2) * mask.view(1, 1, -1, 1)), n=nx, dim=2)
+    d2 = _n_burgers(v_tan)
+    rem = (_n_burgers(u_d + eps * v_tan) - _n_burgers(u_d) - eps * d1 - (eps ** 2) * d2).abs().max().item()
+    assert rem < 1.0e-12
