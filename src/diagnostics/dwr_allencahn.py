@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Dict, List
+from typing import Callable, Dict, List
 
 import torch
 
@@ -177,8 +177,9 @@ def solve_active_adjoint_allencahn(
     sigma: float,
     qname: str,
     dt: float = 4.0e-3,
+    custom_z_T: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    """Solve backward linearized adjoint z_act on J_act for Allen-Cahn QoI in {Q_st, Q_T, Q_loc}."""
+    """Solve backward linearized adjoint z_act on J_act for Allen-Cahn QoI or custom terminal adjoint."""
     bs, j_act, nx, nt_rec = u_act.shape
     device = u_act.device
     n_steps = int(round(1.0 / dt))
@@ -204,7 +205,9 @@ def solve_active_adjoint_allencahn(
         ).permute(0, 2, 3, 1)
 
     z = torch.zeros((bs, j_act, nx), device=device, dtype=u_act.dtype)
-    if qname == "Q_T":
+    if custom_z_T is not None:
+        z = custom_z_T.to(device=device, dtype=u_act.dtype).clone()
+    elif qname == "Q_T":
         z[:, 1:] = 2.0 * u_act[:, 1:, :, -1]
 
     z_rec = torch.zeros((bs, j_act, nx, nt_rec), device=device, dtype=u_act.dtype)
@@ -226,11 +229,12 @@ def solve_active_adjoint_allencahn(
             rhs = z_cur - term1 - term2
         if tgt.numel() > 0:
             rhs.index_add_(1, src, z_cur[:, tgt] * psi_w[:, :, :, st_t_idx])
-        if qname == "Q_st":
-            rhs[:, 1:] += 2.0 * uc_t[:, 1:]
-        elif qname == "Q_loc":
-            lm_t = _interp_time(loc_mask, t_rec, t_val).unsqueeze(1)
-            rhs[:, 1:] += 2.0 * lm_t * uc_t[:, 1:]
+        if custom_z_T is None:
+            if qname == "Q_st":
+                rhs[:, 1:] += 2.0 * uc_t[:, 1:]
+            elif qname == "Q_loc":
+                lm_t = _interp_time(loc_mask, t_rec, t_val).unsqueeze(1)
+                rhs[:, 1:] += 2.0 * lm_t * uc_t[:, 1:]
         return rhs
 
     for tau_step in range(n_steps):
@@ -618,6 +622,83 @@ def estimate_3way_dwr_allencahn(
     }
 
 
+def estimate_ouu_risk_dwr_allencahn(
+    u_act: torch.Tensor,
+    res_act: torch.Tensor,
+    u0_col: torch.Tensor,
+    u_tar: torch.Tensor,
+    idx_act: MultiIndexSet,
+    kx: int,
+    kt_act: int,
+    t_rec: torch.Tensor,
+    eps: float,
+    sigma: float,
+    beta_risk: float,
+    triple_act: WickTripleProduct | None = None,
+    eps_sd: float = 1.0e-12,
+    dt: float = 4.0e-3,
+    var_q2_fn: Callable[[torch.Tensor], torch.Tensor] | None = None,
+) -> Dict[str, object]:
+    """First-order DWR estimate of neural OUU risk error delta R = R(u_ref) - R(u_act).
+
+    Supports arbitrary differentiable `var_q2_fn(u_T)` returning exact `(B,)` WCE variance of
+    `Q_2 = ||u(., T)||_{L^2}^2`, automatically propagating both quadratic `E[Q_1]` and quartic
+    `Var[Q_2]` sensitivities into the linearized Allen-Cahn adjoint terminal condition.
+    """
+    device = u_act.device
+    if triple_act is None:
+        triple_act = WickTripleProduct(idx_act).to(device)
+    nx = u_act.shape[2]
+    u_tar_b = u_tar.unsqueeze(0) if u_tar.dim() == 1 else u_tar
+    u_T_var = u_act[:, :, :, -1].detach().clone().requires_grad_(True)
+    diff0 = u_T_var[:, 0, :] - u_tar_b
+    e_q1 = (diff0 ** 2).mean(dim=-1)
+    if u_T_var.shape[1] > 1:
+        e_q1 = e_q1 + (u_T_var[:, 1:, :] ** 2).sum(dim=1).mean(dim=-1)
+    if var_q2_fn is not None:
+        var_q2 = var_q2_fn(u_T_var)
+    elif u_T_var.shape[1] > 1:
+        # Exact Wick chaos projection of Q_2 = int u^2 dx using triple_act
+        u2_T = fast_wick_triple_product(u_T_var, u_T_var, triple_act)
+        q2_modes = u2_T.mean(dim=-1)  # (B, J)
+        var_q2 = (q2_modes[:, 1:] ** 2).sum(dim=-1)
+    else:
+        var_q2 = torch.zeros_like(e_q1)
+
+    risk_b = e_q1 + beta_risk * torch.sqrt(var_q2 + eps_sd)
+    grad_uT = torch.autograd.grad(risk_b.sum(), u_T_var)[0]
+    z_T = (float(nx) * grad_uT).detach()
+
+    dummy_mask = torch.zeros((u_act.shape[0], nx, u_act.shape[-1]), device=device, dtype=u_act.dtype)
+    z_act = solve_active_adjoint_allencahn(
+        u_act=u_act,
+        idx_act=idx_act,
+        triple_act=triple_act,
+        kx=kx,
+        kt_act=kt_act,
+        t_rec=t_rec,
+        loc_mask=dummy_mask,
+        eps=eps,
+        sigma=sigma,
+        qname="Q_T",
+        dt=dt,
+        custom_z_T=z_T,
+    )
+    integrand = -(res_act * z_act).sum(dim=1).mean(dim=1)
+    eta_pde = torch.trapezoid(integrand, t_rec, dim=1)
+    eta_ic = ((u0_col - u_act[:, 0, :, 0]) * z_act[:, 0, :, 0]).mean(dim=1)
+    if u_act.shape[1] > 1:
+        eta_ic = eta_ic + ((-u_act[:, 1:, :, 0]) * z_act[:, 1:, :, 0]).sum(dim=1).mean(dim=1)
+    eta_risk = eta_pde + eta_ic
+    return {
+        "risk_surr": risk_b.detach(),
+        "eta_risk_NN": eta_risk.detach(),
+        "eta_risk_pde": eta_pde.detach(),
+        "eta_risk_ic": eta_ic.detach(),
+        "z_T_norm": float(z_T.norm().item()),
+    }
+
+
 def run_algorithm1_loop(
     states_by_node: Dict[tuple[int, int], torch.Tensor],
     u_ref: torch.Tensor,
@@ -638,12 +719,14 @@ def run_algorithm1_loop(
     max_iters: int = 4,
     dt: float = 4.0e-3,
     triple_ref: WickTripleProduct | None = None,
+    on_refine_nn: Callable[[tuple[int, int], int], tuple[torch.Tensor, torch.Tensor] | None] | None = None,
 ) -> Dict[str, object]:
     """Programmatic while-loop implementation of Algorithm 1 (3-way adaptive DWR).
 
-    Stopping and refinement decisions depend strictly on DWR indicators
-    (`eta_total_net_v2`, `eta_NN_net`, `eta_Kt_net`, `eta_P_net`). The true QoI
-    error `Q(u_ref) - Q(u_cur)` is logged for post-hoc verification only.
+    Stopping matches Algorithm 1 strictly: `sum_k |eta_k| <= tau_qoi` (no sign cancellation).
+    When `corner` dominates, both `Kt` and `P` are refined if available. When `NN` dominates
+    and `on_refine_nn` is supplied, live neural fine-tuning is executed and the loop re-audits.
+    The true QoI error `Q(u_ref) - Q(u_cur)` is logged for post-hoc verification only.
     """
     from src.diagnostics.dwr_wce import compute_qois
 
@@ -693,32 +776,40 @@ def run_algorithm1_loop(
         eta_tot = float(dwr["eta_total_net_v2"])  # type: ignore[arg-type]
         rec_axis = str(dwr["recommended_axis"])
 
+        eta_nn_v = float(dwr["eta_NN_net"])  # type: ignore[arg-type]
+        eta_kt_v = float(dwr["eta_Kt_net"])  # type: ignore[arg-type]
+        eta_p_v = float(dwr["eta_P_net"])  # type: ignore[arg-type]
+        eta_corner_v = float(dwr["eta_corner_net"])  # type: ignore[arg-type]
+        eta_abs_sum = abs(eta_nn_v) + abs(eta_kt_v) + abs(eta_p_v) + abs(eta_corner_v)
+
         entry: Dict[str, object] = {
             "step": step,
             "node": [cur_kt, cur_p],
-            "eta_NN_net": float(dwr["eta_NN_net"]),  # type: ignore[arg-type]
-            "eta_Kt_net": float(dwr["eta_Kt_net"]),  # type: ignore[arg-type]
-            "eta_P_net": float(dwr["eta_P_net"]),  # type: ignore[arg-type]
-            "eta_corner_net": float(dwr["eta_corner_net"]),  # type: ignore[arg-type]
+            "eta_NN_net": eta_nn_v,
+            "eta_Kt_net": eta_kt_v,
+            "eta_P_net": eta_p_v,
+            "eta_corner_net": eta_corner_v,
+            "eta_abs_sum": eta_abs_sum,
             "eta_total_net_v2": eta_tot,
             "true_err": true_err,
             "effectivity_tot": (eta_tot / true_err) if abs(true_err) > 1.0e-12 else None,
             "recommended_axis": rec_axis,
         }
 
-        if abs(eta_tot) <= tau_qoi:
+        if eta_abs_sum <= tau_qoi:
             entry["action"] = "STOP"
             trace.append(entry)
             converged = True
             break
 
-        # Build ordered candidate axis list based on indicator magnitudes (excluding NN if res_cur is None)
+        # Ordered candidate axis list including corner tie-breaker (excluding NN if res_cur is None)
         axis_scores = [
-            ("Kt", abs(float(dwr["eta_Kt_net"]))),  # type: ignore[arg-type]
-            ("P", abs(float(dwr["eta_P_net"]))),  # type: ignore[arg-type]
+            ("Kt", abs(eta_kt_v)),
+            ("P", abs(eta_p_v)),
+            ("corner", abs(eta_corner_v)),
         ]
         if res_cur is not None:
-            axis_scores.append(("NN", abs(float(dwr["eta_NN_net"]))))  # type: ignore[arg-type]
+            axis_scores.append(("NN", abs(eta_nn_v)))
         axis_scores.sort(key=lambda item: item[1], reverse=True)
 
         next_node: tuple[int, int] | None = None
@@ -736,8 +827,24 @@ def run_algorithm1_loop(
                     next_node = (cur_kt, min(larger_p))
                     chosen_action = f"refine_P_to_{next_node[1]}"
                     break
+            elif axis_name == "corner":
+                larger_kt = [k for k in kt_ladder if k > cur_kt]
+                larger_p = [p for p in p_ladder if p > cur_p]
+                if larger_kt and larger_p and (min(larger_kt), min(larger_p)) in states_by_node:
+                    next_node = (min(larger_kt), min(larger_p))
+                    chosen_action = f"refine_KtP_to_{next_node[0]}_{next_node[1]}"
+                    break
             elif axis_name == "NN":
-                # Neural refinement stays at current node; stop once surrogate is flagged as bottleneck
+                if on_refine_nn is not None:
+                    updated = on_refine_nn(node, step)
+                    if updated is not None:
+                        u_new, res_new = updated
+                        states_by_node[node] = u_new
+                        if res_by_node is not None:
+                            res_by_node[node] = res_new
+                        chosen_action = "refine_NN_live"
+                        next_node = node
+                        break
                 chosen_action = "refine_NN_stop"
                 next_node = None
                 break

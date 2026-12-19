@@ -205,7 +205,7 @@ def make_fig3_dwr(e12: dict, s4: dict) -> None:
     plt.close(fig)
 
 
-def make_fig4_allencahn(m3: dict, s5: dict) -> None:
+def make_fig4_allencahn(m3: dict, s6: dict) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.0))
     p3a = m3["part_3a_allencahn_adaptive_kt_p"]
     cfgs = ["Kt5_P1_J16", "Kt3_P2_J55", "Kt5_P2_J136"]
@@ -244,18 +244,18 @@ def make_fig4_allencahn(m3: dict, s5: dict) -> None:
     ax.set_title("(a) Work-precision Pareto frontier on Allen\u2013Cahn")
     ax.legend(loc="upper right", fontsize=9.0, ncol=1, frameon=True, framealpha=0.92)
 
-    # Panel B: Full-resolution S5-B (Nx=64, 12 ICs) I_Kt & fixed P=1 I_P effectivities on Q_st
+    # Panel B: Full-resolution S6-B (Nx=Nt=64, 12 ICs) I_Kt & fixed P=1 I_P effectivities on Q_st
     ax = axes[1]
-    ac_s5 = s5["part_s5b_allencahn_dwr_alg1"]["configs"]
+    ac_s6 = s6["part_s6b_allencahn_nt64_and_live_alg1"]["audit_4b"]
     bars_spec = [
-        ("Int\n(5,1)\n$I_{K_t}$", ac_s5["Kt5_P1"]["Int_eps0.08_sig0.15"]["Q_st"]["I_Kt_net"], OKABE_BLUE),
-        ("Int\n(3,2)\n$I_{K_t}$", ac_s5["Kt3_P2"]["Int_eps0.08_sig0.15"]["Q_st"]["I_Kt_net"], OKABE_BLUE),
-        ("Int\n(5,2)\n$I_{K_t}$", ac_s5["Kt5_P2"]["Int_eps0.08_sig0.15"]["Q_st"]["I_Kt_net"], OKABE_BLUE),
-        ("Bnd\n(5,1)\n$I_{K_t}$", ac_s5["Kt5_P1"]["Bnd_eps0.04_sig0.25"]["Q_st"]["I_Kt_net"], OKABE_SKY),
-        ("Bnd\n(3,2)\n$I_{K_t}$", ac_s5["Kt3_P2"]["Bnd_eps0.04_sig0.25"]["Q_st"]["I_Kt_net"], OKABE_SKY),
-        ("Bnd\n(5,2)\n$I_{K_t}$", ac_s5["Kt5_P2"]["Bnd_eps0.04_sig0.25"]["Q_st"]["I_Kt_net"], OKABE_SKY),
-        ("Int\n(5,1)\n$I_P$", ac_s5["Kt5_P1"]["Int_eps0.08_sig0.15"]["Q_st"]["I_P_net"], OKABE_GREEN),
-        ("Bnd\n(5,1)\n$I_P$", ac_s5["Kt5_P1"]["Bnd_eps0.04_sig0.25"]["Q_st"]["I_P_net"], OKABE_VERM),
+        ("Int\n(5,1)\n$I_{K_t}$", ac_s6["Int_eps0.08_sig0.15"]["Kt5_P1"]["Q_st"]["I_Kt_net"], OKABE_BLUE),
+        ("Int\n(3,2)\n$I_{K_t}$", ac_s6["Int_eps0.08_sig0.15"]["Kt3_P2"]["Q_st"]["I_Kt_net"], OKABE_BLUE),
+        ("Int\n(5,2)\n$I_{K_t}$", ac_s6["Int_eps0.08_sig0.15"]["Kt5_P2"]["Q_st"]["I_Kt_net"], OKABE_BLUE),
+        ("Bnd\n(5,1)\n$I_{K_t}$", ac_s6["Bnd_eps0.04_sig0.25"]["Kt5_P1"]["Q_st"]["I_Kt_net"], OKABE_SKY),
+        ("Bnd\n(3,2)\n$I_{K_t}$", ac_s6["Bnd_eps0.04_sig0.25"]["Kt3_P2"]["Q_st"]["I_Kt_net"], OKABE_SKY),
+        ("Bnd\n(5,2)\n$I_{K_t}$", ac_s6["Bnd_eps0.04_sig0.25"]["Kt5_P2"]["Q_st"]["I_Kt_net"], OKABE_SKY),
+        ("Int\n(5,1)\n$I_P$", ac_s6["Int_eps0.08_sig0.15"]["Kt5_P1"]["Q_st"]["I_P_net"], OKABE_GREEN),
+        ("Bnd\n(5,1)\n$I_P$", ac_s6["Bnd_eps0.04_sig0.25"]["Kt5_P1"]["Q_st"]["I_P_net"], OKABE_VERM),
     ]
     xp = np.arange(len(bars_spec))
     vals_eff = [b[1] for b in bars_spec]
@@ -269,7 +269,7 @@ def make_fig4_allencahn(m3: dict, s5: dict) -> None:
     ax.set_xticklabels([b[0] for b in bars_spec], fontsize=10.3)
     ax.set_ylabel(r"DWR effectivity index on $Q_{\mathrm{st}}$")
     ax.set_ylim(0.0, 1.32)
-    ax.set_title(r"(b) $N_x=64$, $12$-IC $I_{K_t}$ & fixed $P=1$ $I_P$ effectivity")
+    ax.set_title(r"(b) $N_x=N_t=64$, $12$-IC $I_{K_t}$ & $P=1$ $I_P$ effectivity")
     ax.legend(loc="lower right", fontsize=10.3, frameon=True, framealpha=0.92)
 
     fig.tight_layout()
@@ -366,6 +366,7 @@ def main() -> None:
     e12 = json.loads((ROOT / "results" / "gap_audit" / "e12_dwr_3way_decomposition.json").read_text(encoding="utf-8"))
     s4 = json.loads((ROOT / "results" / "kaggle_s4_download" / "summary_s4_strengthening.json").read_text(encoding="utf-8"))
     s5 = json.loads((ROOT / "results" / "kaggle_s5_download" / "results" / "s5_strengthening" / "summary_s5_strengthening.json").read_text(encoding="utf-8"))
+    s6 = json.loads((ROOT / "results" / "kaggle_s6_download" / "results" / "s6_strengthening" / "summary_s6_strengthening.json").read_text(encoding="utf-8"))
 
     # Remove legacy overlapping figure filenames so paper/figures/ holds exactly fig1..fig5
     for old_name in (
@@ -380,7 +381,7 @@ def main() -> None:
 
     make_fig2_burgers(m2, m3, m4)
     make_fig3_dwr(e12, s4)
-    make_fig4_allencahn(m3, s5)
+    make_fig4_allencahn(m3, s6)
     make_fig5_ouu(s5)
     for f in sorted(FIG_DIR.glob("*.pdf")):
         print(f"{f.name}: {f.stat().st_size} bytes")

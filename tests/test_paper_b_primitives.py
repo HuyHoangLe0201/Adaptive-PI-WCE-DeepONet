@@ -561,3 +561,156 @@ def test_algorithm1_programmatic_loop_terminates() -> None:
     )
     assert res_adv["steps_taken"] >= 2
     assert res_adv["final_node"] != [2, 1]
+
+
+def test_algorithm1_uses_sum_of_abs_and_nn_callback(monkeypatch: pytest.MonkeyPatch) -> None:
+    import src.diagnostics.dwr_allencahn as dwr_ac
+    from src.wce.multi_index import MultiIndexSet
+    from src.wce.wick_hermite import WickTripleProduct
+
+    kx, nx, nt = 2, 8, 5
+    x = torch.linspace(0.0, 1.0, nx + 1)[:-1]
+    t = torch.linspace(0.0, 1.0, nt)
+    u0 = torch.full((1, nx), 0.5)
+    idx_ref = MultiIndexSet(num_modes_k=kx * 2, max_order_p=1)
+    tri_ref = WickTripleProduct(idx_ref)
+    u_dummy = torch.zeros((1, idx_ref.num_indices, nx, nt))
+    r_dummy = torch.zeros_like(u_dummy)
+    states = {(2, 1): u_dummy.clone()}
+    res_map = {(2, 1): r_dummy.clone()}
+    calls = {"n": 0}
+
+    def _fake_dwr(**kwargs):
+        # First call has exact sign cancellation: |sum| = 0.0 <= 1e-3, sum|.| = 2.0e-3 > 1e-3
+        if calls["n"] == 0:
+            return {
+                "eta_NN_net": -1.0e-3,
+                "eta_Kt_net": 1.0e-3,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_total_net_v2": 0.0,
+                "recommended_axis": "NN",
+            }
+        # After live NN refinement callback runs, all components drop below tolerance
+        return {
+            "eta_NN_net": -2.0e-4,
+            "eta_Kt_net": 2.0e-4,
+            "eta_P_net": 0.0,
+            "eta_corner_net": 0.0,
+            "eta_total_net_v2": 0.0,
+            "recommended_axis": "NN",
+        }
+
+    def _on_nn(node, step):
+        calls["n"] += 1
+        return u_dummy.clone(), r_dummy.clone()
+
+    monkeypatch.setattr(dwr_ac, "estimate_3way_dwr_allencahn", _fake_dwr)
+    out = dwr_ac.run_algorithm1_loop(
+        states_by_node=states, u_ref=u_dummy, idx_ref=idx_ref, u0_col=u0,
+        eps=0.08, sigma=0.20, kx=kx, kt_ref=2, t_rec=t, qname="Q_st",
+        tau_qoi=1.0e-3, res_by_node=res_map, start_node=(2, 1),
+        kt_ladder=(2,), p_ladder=(1,), max_iters=4, dt=0.05,
+        triple_ref=tri_ref, on_refine_nn=_on_nn,
+    )
+    assert calls["n"] == 1
+    assert out["converged"] is True
+    assert out["trace"][0]["action"] == "refine_NN_live"
+    assert abs(out["trace"][0]["eta_abs_sum"] - 2.0e-3) < 1.0e-12
+    assert out["trace"][1]["action"] == "STOP"
+
+
+def test_burgers_2d_mass_conservation_and_mc_parity() -> None:
+    from src.models.burgers_2d_wce import (
+        SeparableWCE2DDeepONet,
+        compute_2d_burgers_loss,
+        eval_2d_spacetime_basis,
+        sample_2d_burgers_ics,
+        solve_classical_wce_burgers_2d,
+        solve_mc_burgers_2d,
+    )
+
+    torch.manual_seed(7)
+    nx, ny, nt, kx, kt = 16, 16, 11, 3, 3
+    nu, sig, dt = 0.05, 0.15, 5.0e-3
+    x = torch.linspace(0.0, 1.0, nx + 1)[:-1]
+    y = torch.linspace(0.0, 1.0, ny + 1)[:-1]
+    t = torch.linspace(0.0, 1.0, nt)
+    u0, coeffs = sample_2d_burgers_ics(2, x, y, generator=torch.Generator().manual_seed(11))
+
+    # 1. Classical 2D WCE exact periodic mass conservation on mode 0
+    u_wce = solve_classical_wce_burgers_2d(u0, nu=nu, sigma=sig, kx=kx, kt=kt, dt=dt, t_record=t)
+    mass_init = u0.mean(dim=(1, 2))
+    mass_t = u_wce[:, 0].mean(dim=(1, 2))
+    assert (mass_t - mass_init.unsqueeze(-1)).abs().max().item() < 1.0e-5
+
+    # 2. Sanity agreement with 2D Ito MC on sample 0
+    mc = solve_mc_burgers_2d(u0[0], nu=nu, sigma=sig, n_mc=256, kx=kx, dt=dt, seed=42, t_record=t, batch_chunk=64)
+    wce_mean = u_wce[0, 0]
+    wce_var = (u_wce[0, 1:] ** 2).sum(dim=0)
+    rel_mean = float(((mc["u_mean"] - wce_mean).norm() / (wce_mean.norm() + 1e-12)).item())
+    rel_var = float(((mc["u_var"] - wce_var).norm() / (wce_var.norm() + 1e-12)).item())
+    assert rel_mean < 0.06, f"2D Burgers MC mean mismatch: {rel_mean:.4f}"
+    assert rel_var < 0.45, f"2D Burgers MC variance mismatch: {rel_var:.4f}"
+
+    # 3. Separable 2D DeepONet exact mass conservation + all 4 loss schemes differentiable
+    net = SeparableWCE2DDeepONet(branch_in_dim=8, chaos_feat_dim=2, latent_dim=16, hidden_dims=(32, 32))
+    params = torch.tensor([[nu, sig], [nu, sig]], dtype=torch.float32)
+    b_in = torch.cat([coeffs, params], dim=-1)
+    c_feats = torch.tensor([[ix / float(kx), it / float(kt)] for ix in range(kx) for it in range(kt)], dtype=torch.float32)
+    u_pred = net(b_in, u0, c_feats, x, y, t, params[:, 1])
+    pred_mass_err = (u_pred[:, 0].mean(dim=(1, 2)) - mass_init.unsqueeze(-1)).abs().max().item()
+    assert pred_mass_err < 1.0e-6
+
+    psi = eval_2d_spacetime_basis(x, y, t, kx=kx, kt=kt)
+    for scheme in ("uniform", "unsigned_grad", "signed_comp", "signed_comp_energy"):
+        out_l = compute_2d_burgers_loss(u_pred, params[:, 0], params[:, 1], psi, t, scheme=scheme)
+        assert torch.isfinite(out_l["total"])
+
+
+def test_quartic_var_dwr_gradient_consistency() -> None:
+    from src.diagnostics.dwr_allencahn import estimate_ouu_risk_dwr_allencahn
+    from src.diagnostics.dwr_wce import fast_wick_triple_product
+    from src.wce.multi_index import MultiIndexSet
+    from src.wce.wick_hermite import WickTripleProduct
+
+    torch.manual_seed(23)
+    kx, kt, nx, nt = 2, 2, 16, 11
+    idx = MultiIndexSet(num_modes_k=kx * kt, max_order_p=2)
+    tri = WickTripleProduct(idx)
+    tri.values = tri.values.double()
+    u_act = torch.randn((1, idx.num_indices, nx, nt), dtype=torch.float64) * 0.25
+    u_act[:, 0] += 0.8
+    res_act = torch.randn_like(u_act) * 1.0e-3
+    u0 = u_act[:, 0, :, 0].clone()
+    u_tar = torch.full((nx,), 0.7, dtype=torch.float64)
+    t_rec = torch.linspace(0.0, 1.0, nt, dtype=torch.float64)
+    beta_risk = 1.5
+    eps_sd = 1.0e-12
+
+    def _risk_scalar(u_T_in: torch.Tensor) -> torch.Tensor:
+        e_q1 = ((u_T_in[:, 0] - u_tar.unsqueeze(0)) ** 2).mean(dim=-1)
+        e_q1 = e_q1 + (u_T_in[:, 1:] ** 2).sum(dim=1).mean(dim=-1)
+        u2 = fast_wick_triple_product(u_T_in, u_T_in, tri)
+        q2m = u2.mean(dim=-1)
+        vq2 = (q2m[:, 1:] ** 2).sum(dim=-1)
+        return (e_q1 + beta_risk * torch.sqrt(vq2 + eps_sd))[0]
+
+    # Verify autograd terminal derivative matches central finite difference
+    u_T_var = u_act[:, :, :, -1].detach().clone().requires_grad_(True)
+    r_val = _risk_scalar(u_T_var)
+    grad_ad = torch.autograd.grad(r_val, u_T_var)[0]
+    direction = torch.randn_like(u_T_var)
+    direction = direction / direction.norm()
+    h = 1.0e-6
+    fd_dir = ((_risk_scalar(u_T_var.detach() + h * direction) - _risk_scalar(u_T_var.detach() - h * direction)) / (2.0 * h)).item()
+    ad_dir = (grad_ad * direction).sum().item()
+    assert abs(ad_dir - fd_dir) / (abs(fd_dir) + 1.0e-12) < 1.0e-6
+
+    out = estimate_ouu_risk_dwr_allencahn(
+        u_act=u_act, res_act=res_act, u0_col=u0, u_tar=u_tar,
+        idx_act=idx, kx=kx, kt_act=kt, t_rec=t_rec,
+        eps=0.08, sigma=0.20, beta_risk=beta_risk, triple_act=tri, dt=1.0e-2,
+    )
+    assert torch.isfinite(out["eta_risk_NN"]).all()
+    assert out["z_T_norm"] > 0.0
