@@ -141,14 +141,14 @@ def make_fig3_dwr(e12: dict, s4: dict) -> None:
     # Panel A: E12 Part A I_dir vs I_fb across representative truncation shells
     ax = axes[0]
     cases = [
-        ("burgers", "Kt3_P2_J55", "Q_st", "Burgers\n(3,2) $Q_{\\mathrm{st}}$"),
-        ("burgers", "Kt5_P1_J16", "Q_st", "Burgers\n(5,1) $Q_{\\mathrm{st}}$"),
-        ("burgers", "Kt5_P1_J16", "Q_T", "Burgers\n(5,1) $Q_T$"),
-        ("burgers", "Kt5_P2_J136", "Q_loc", "Burgers\n(5,2) $Q_{\\mathrm{loc}}$"),
-        ("allen_cahn", "Kt3_P2_J55", "Q_st", "Allen\u2013Cahn\n(3,2) $Q_{\\mathrm{st}}$"),
-        ("allen_cahn", "Kt3_P2_J55", "Q_T", "Allen\u2013Cahn\n(3,2) $Q_T$"),
-        ("allen_cahn", "Kt5_P2_J136", "Q_T", "Allen\u2013Cahn\n(5,2) $Q_T$"),
-        ("allen_cahn", "Kt5_P2_J136", "Q_loc", "Allen\u2013Cahn\n(5,2) $Q_{\\mathrm{loc}}$"),
+        ("burgers", "Kt3_P2_J55", "Q_st", "(3,2)\n$Q_{\\mathrm{st}}$"),
+        ("burgers", "Kt5_P1_J16", "Q_st", "(5,1)\n$Q_{\\mathrm{st}}$"),
+        ("burgers", "Kt5_P1_J16", "Q_T", "(5,1)\n$Q_T$"),
+        ("burgers", "Kt5_P2_J136", "Q_loc", "(5,2)\n$Q_{\\mathrm{loc}}$"),
+        ("allen_cahn", "Kt3_P2_J55", "Q_st", "(3,2)\n$Q_{\\mathrm{st}}$"),
+        ("allen_cahn", "Kt3_P2_J55", "Q_T", "(3,2)\n$Q_T$"),
+        ("allen_cahn", "Kt5_P2_J136", "Q_T", "(5,2)\n$Q_T$"),
+        ("allen_cahn", "Kt5_P2_J136", "Q_loc", "(5,2)\n$Q_{\\mathrm{loc}}$"),
     ]
     xc = np.arange(len(cases))
     w = 0.34
@@ -159,12 +159,15 @@ def make_fig3_dwr(e12: dict, s4: dict) -> None:
     ax.bar(xc + w / 2, i_fb, w, color=OKABE_BLUE, label=r"Net $I_{\mathrm{fb}}$ (with back-reaction)")
     ax.axhline(1.0, color=OKABE_GRAY, linestyle="--", linewidth=1.1, label="Exact effectivity ($I = 1$)")
     ax.axhline(0.0, color=OKABE_GRAY, linestyle=":", linewidth=0.8)
+    ax.axvline(3.5, color="#94A3B8", linestyle="--", linewidth=0.9, alpha=0.75)
     ax.set_xticks(xc)
-    ax.set_xticklabels([c[3] for c in cases], fontsize=10.2, rotation=26, ha="right")
+    ax.set_xticklabels([c[3] for c in cases], fontsize=8.8)
+    ax.text(1.5, -0.22, "Burgers", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=9.6, fontweight="bold", color=OKABE_NAVY)
+    ax.text(5.5, -0.22, "Allen\u2013Cahn", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=9.6, fontweight="bold", color=OKABE_NAVY)
     ax.set_ylabel("DWR effectivity index")
-    ax.set_ylim(-1.95, 4.35)
+    ax.set_ylim(-1.95, 5.05)
     ax.set_title(r"(a) Shell back-reaction correction ($I_{\mathrm{dir}}$ vs. $I_{\mathrm{fb}}$)")
-    ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=10.2)
+    ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=9.4)
 
     # Panel B: Panel B 12 CPU-seeded IC Nx=64 DWR audit (full-Hessian eta_NN^(2))
     ax = axes[1]
@@ -196,11 +199,11 @@ def make_fig3_dwr(e12: dict, s4: dict) -> None:
     ax.set_xticks(xe)
     ax.set_xticklabels([e[3] for e in entries], fontsize=10.2)
     ax.set_ylabel(r"Indicator magnitude ($\times 10^{-3}$)")
-    ax.set_ylim(0.0, 15.2)
+    ax.set_ylim(0.0, 17.8)
     ax.set_title(r"(b) Burgers Panel B 12-IC DWR ($P = P^{\mathrm{ref}} = 2$)")
-    ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=10.2)
+    ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=9.4)
 
-    fig.tight_layout()
+    fig.tight_layout(rect=[0, 0.04, 1, 1])
     fig.savefig(FIG_DIR / "fig3_dwr_3way_audit.pdf")
     plt.close(fig)
 
