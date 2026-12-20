@@ -16,6 +16,10 @@ import torch
 import torch.nn as nn
 
 from src.models.transport_aligned_deeponet import ModifiedMLP
+from src.training.burgers_energy_loss import (
+    compute_compressive_peclet_gate,
+    compute_ic_viscous_peclet_gate,
+)
 from src.wce.multi_index import MultiIndexSet
 
 
@@ -411,8 +415,21 @@ def compute_2d_burgers_loss(
         - "unsigned_grad": weights |alpha|=1 by |grad u_0|^2 (mode 0 unweighted)
         - "signed_comp": weights |alpha|=1 by (-div F'(u_0))_+^2 = (-(u_0,x + u_0,y))_+^2
         - "signed_comp_energy": signed_comp + scale-invariant 2D linearized energy balance L_eng
+        - "activity_gated_comp": Pe_comp-gated per-(a,t) spatial signed compressive weighting
+        - "activity_gated_comp_energy": activity_gated_comp + scale-invariant 2D energy balance L_eng
+        - "ic_peclet_gated_comp": IC-anchored viscous Peclet gate with per-sample space-time norm
+        - "ic_peclet_gated_comp_energy": ic_peclet_gated_comp + scale-invariant 2D energy balance L_eng
     """
-    if scheme not in ("uniform", "unsigned_grad", "signed_comp", "signed_comp_energy"):
+    if scheme not in (
+        "uniform",
+        "unsigned_grad",
+        "signed_comp",
+        "signed_comp_energy",
+        "activity_gated_comp",
+        "activity_gated_comp_energy",
+        "ic_peclet_gated_comp",
+        "ic_peclet_gated_comp_energy",
+    ):
         raise ValueError(f"Unknown 2D Burgers scheme: {scheme}")
     derivs = spectral_derivatives_2d(u_pred, t_grid, domain_length=domain_length)
     u0 = u_pred[:, :1]
@@ -458,6 +475,33 @@ def compute_2d_burgers_loss(
         w = 1.0 + comp_strength * mag_norm
         w = w / (w.mean(dim=(2, 3, 4), keepdim=True) + 1.0e-8)
         loss_1 = (w * (r1 ** 2)).mean()
+    elif scheme in ("activity_gated_comp", "activity_gated_comp_energy"):
+        _, c_eff = compute_compressive_peclet_gate(
+            div_u0_det[:, 0],
+            nu=nu,
+            domain_length=domain_length,
+            c_comp=comp_strength,
+            spatial_dims=(1, 2),
+        )
+        comp = torch.relu(-div_u0_det) ** 2
+        comp_norm = comp / (comp.mean(dim=(2, 3), keepdim=True) + 1.0e-8)
+        w = 1.0 + c_eff.view(-1, 1, 1, 1, c_eff.shape[-1]) * comp_norm
+        w = w / (w.mean(dim=(2, 3), keepdim=True) + 1.0e-8)
+        loss_1 = (w * (r1 ** 2)).mean()
+    elif scheme in ("ic_peclet_gated_comp", "ic_peclet_gated_comp_energy"):
+        _, c_eff = compute_ic_viscous_peclet_gate(
+            div_u0_det[:, 0, :, :, 0],
+            nu=nu,
+            t_grid=t_grid,
+            domain_length=domain_length,
+            c_comp=comp_strength,
+            spatial_dims=(1, 2),
+        )
+        comp = torch.relu(-div_u0_det) ** 2
+        comp_norm = comp / (comp.mean(dim=(2, 3, 4), keepdim=True) + 1.0e-8)
+        w = 1.0 + c_eff.view(-1, 1, 1, 1, c_eff.shape[-1]) * comp_norm
+        w = w / (w.mean(dim=(2, 3, 4), keepdim=True) + 1.0e-8)
+        loss_1 = (w * (r1 ** 2)).mean()
     else:
         comp = torch.relu(-div_u0_det) ** 2
         comp_norm = comp / (comp.mean(dim=(2, 3, 4), keepdim=True) + 1.0e-8)
@@ -466,7 +510,7 @@ def compute_2d_burgers_loss(
         loss_1 = (w * (r1 ** 2)).mean()
 
     loss_eng = torch.zeros((), device=u_pred.device, dtype=u_pred.dtype)
-    if scheme == "signed_comp_energy":
+    if scheme in ("signed_comp_energy", "activity_gated_comp_energy", "ic_peclet_gated_comp_energy"):
         # Exact 2D linearized order-1 L^2 energy balance (Proposition 1 in d = 2):
         # d/dt (0.5 * int u_m^2) = -0.5 int div(u_0) u_m^2 - nu ||grad u_m||^2 + sigma <u_0 psi_m, u_m>
         lhs = (u1 * ut1).mean(dim=(2, 3))

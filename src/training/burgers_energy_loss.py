@@ -39,6 +39,58 @@ def compute_spectral_derivatives(
     return {"u_t": u_t, "u_x": u_x, "u_xx": u_xx}
 
 
+def compute_compressive_peclet_gate(
+    div_u0: torch.Tensor,
+    nu: torch.Tensor,
+    domain_length: float = 1.0,
+    c_comp: float = 2.0,
+    spatial_dims: tuple[int, ...] = (1,),
+    eps: float = 1.0e-8,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Compute dimensionless compressive Peclet number and smooth activity gate c_eff(a, t).
+
+    Compares Proposition 1's maximum compressive energy-production rate
+    0.5 * max_x (-div F'(u_0))_+ against the fundamental Poincare viscous
+    dissipation rate gamma_visc = nu * (2*pi / L)^2 on T_L^d.
+    """
+    with torch.no_grad():
+        comp = torch.clamp(-div_u0.detach(), min=0.0)
+        comp_max = comp.amax(dim=spatial_dims)  # (B, Nt)
+        gamma_visc = nu.detach().view(-1, 1) * (2.0 * math.pi / domain_length) ** 2
+        pe_comp = (0.5 * comp_max) / gamma_visc.clamp_min(eps)
+        pe2 = pe_comp.pow(2)
+        c_eff = c_comp * (pe2 / (1.0 + pe2))
+        return pe_comp, c_eff
+
+
+def compute_ic_viscous_peclet_gate(
+    div_u0_init: torch.Tensor,
+    nu: torch.Tensor,
+    t_grid: torch.Tensor,
+    domain_length: float = 1.0,
+    c_comp: float = 2.0,
+    spatial_dims: tuple[int, ...] = (1,),
+    eps: float = 1.0e-8,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Compute smoothing-free IC-anchored viscous Peclet number and gate c_eff(a, t).
+
+    Uses the exact lifted initial condition divergence at t = 0 and exact
+    Poincare viscous decay gamma_visc = nu * (2*pi / L)^2 on T_L^d:
+      Pe_0(a)      = 0.5 * max_x (-div F'(u_0(., 0; a)))_+ / gamma_visc,
+      Pe_visc(a,t) = Pe_0(a) * exp(-gamma_visc * t),
+      c_eff(a, t)  = c * Pe_visc(a, t)^2 / (1 + Pe_visc(a, t)^2).
+    """
+    with torch.no_grad():
+        comp0 = torch.clamp(-div_u0_init.detach(), min=0.0)
+        comp0_max = comp0.amax(dim=spatial_dims).view(-1, 1)  # (B, 1)
+        gamma_visc = nu.detach().view(-1, 1) * (2.0 * math.pi / domain_length) ** 2
+        pe0 = (0.5 * comp0_max) / gamma_visc.clamp_min(eps)
+        pe_visc = pe0 * torch.exp(-gamma_visc * t_grid.detach().view(1, -1))
+        pe2 = pe_visc.pow(2)
+        c_eff = c_comp * (pe2 / (1.0 + pe2))
+        return pe_visc, c_eff
+
+
 def compute_collocation_weights(
     scheme: str,
     du_dx: torch.Tensor,
@@ -48,6 +100,9 @@ def compute_collocation_weights(
     rba_weights: torch.Tensor | None = None,
     rba_gamma: float = 0.999,
     rba_eta: float = 0.01,
+    nu: torch.Tensor | None = None,
+    domain_length: float = 1.0,
+    t_grid: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """Compute detached unit-mean space-time weights (B, Nx, Nt) for collocation weighting."""
     with torch.no_grad():
@@ -74,6 +129,37 @@ def compute_collocation_weights(
         elif scheme in ("signed_comp", "signed_comp_energy"):
             c2 = torch.clamp(-du_dx, min=0.0).pow(2)
             w = 1.0 + c_comp * c2 / (c2.mean() + eps)
+        elif scheme in ("activity_gated_comp", "activity_gated_comp_energy"):
+            if nu is None:
+                raise ValueError("nu is required for activity-gated compressive weighting.")
+            _, c_eff = compute_compressive_peclet_gate(
+                du_dx,
+                nu=nu,
+                domain_length=domain_length,
+                c_comp=c_comp,
+                spatial_dims=(1,),
+                eps=eps,
+            )
+            c2 = torch.clamp(-du_dx, min=0.0).pow(2)
+            c2_norm = c2 / (c2.mean(dim=1, keepdim=True) + eps)
+            w = 1.0 + c_eff.unsqueeze(1) * c2_norm
+            return w / (w.mean(dim=1, keepdim=True) + eps)
+        elif scheme in ("ic_peclet_gated_comp", "ic_peclet_gated_comp_energy"):
+            if nu is None or t_grid is None:
+                raise ValueError("nu and t_grid are required for IC-anchored Peclet gating.")
+            _, c_eff = compute_ic_viscous_peclet_gate(
+                du_dx[..., 0],
+                nu=nu,
+                t_grid=t_grid,
+                domain_length=domain_length,
+                c_comp=c_comp,
+                spatial_dims=(1,),
+                eps=eps,
+            )
+            c2 = torch.clamp(-du_dx, min=0.0).pow(2)
+            c2_norm = c2 / (c2.mean(dim=(1, 2), keepdim=True) + eps)
+            w = 1.0 + c_eff.unsqueeze(1) * c2_norm
+            return w / (w.mean(dim=(1, 2), keepdim=True) + eps)
         else:
             raise ValueError(f"Unsupported collocation scheme: {scheme}")
         return w / (w.mean() + eps)
@@ -187,6 +273,9 @@ def compute_burgers_wce_energy_loss(
         res_sq=res_sq_agg,
         c_comp=c_comp,
         rba_weights=rba_weights,
+        nu=nu,
+        domain_length=domain_length,
+        t_grid=t_grid,
     )
     if weight_mode0:
         w_modes = w_colloc.unsqueeze(1)
