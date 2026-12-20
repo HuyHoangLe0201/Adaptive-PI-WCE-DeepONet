@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "Adaptive-PI-WCE-DeepONet: Energy-Calibrated and Goal-Oriented Adaptive Wiener Chaos Operators for Nonlinear SPDEs"
+authors:
+  - family-names: "Le"
+    given-names: "Huy Hoang"
+license: MIT
+repository-code: "https://github.com/HuyHoangLe0201/Adaptive-PI-WCE-DeepONet"
+url: "https://github.com/HuyHoangLe0201/Adaptive-PI-WCE-DeepONet"
+keywords:
+  - Wiener chaos expansion
+  - DeepONet
+  - stochastic partial differential equations
+  - dual-weighted residuals
+  - physics-informed machine learning
+  - optimization under uncertainty
+version: "0.1.0"
+date-released: "2026-12-20"
