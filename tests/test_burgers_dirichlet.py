@@ -12,9 +12,11 @@ from src.models.burgers_dirichlet_wce import (
     compute_ic_viscous_peclet_gate_dirichlet,
     compute_qois_dirichlet,
     eval_dirichlet_spacetime_basis,
+    estimate_3way_dwr_burgers_dirichlet,
     fd_d1_dirichlet,
     fd_d2_dirichlet,
     sample_dirichlet_burgers_ics,
+    sample_dirichlet_burgers_interior_shock_ics,
     solve_active_adjoint_burgers_dirichlet,
     solve_active_tangent_burgers_dirichlet,
     solve_classical_wce_burgers_dirichlet,
@@ -217,3 +219,68 @@ def test_dirichlet_loss_and_gate_finite() -> None:
 
     qois = compute_qois_dirichlet(u_pred.detach(), t_grid)
     assert all(torch.isfinite(v).all() for v in qois.values())
+
+
+def test_dirichlet_rho_lin_matches_eq18() -> None:
+    """Verify rho_lin lies strictly in [0, 1] and matches Eq. (18) verbatim."""
+    nx, nt, kx, kt = 33, 13, 2, 2
+    x_grid = torch.linspace(0.0, 1.0, nx, dtype=torch.float64)
+    t_grid = torch.linspace(0.0, 1.0, nt, dtype=torch.float64)
+    u0 = (0.5 * torch.sin(2.0 * math.pi * x_grid)).unsqueeze(0)
+    idx = MultiIndexSet(num_modes_k=kx * kt, max_order_p=1)
+    tri = WickTripleProduct(idx)
+    u_ref = solve_classical_wce_burgers_dirichlet(
+        u0, nu=0.02, sigma=0.12, index_set=idx, triple_product=tri, kx=kx, kt=kt, dt=1.0e-2, t_record=t_grid
+    )
+    u_act = 0.85 * u_ref
+    u_act[:, 0] = u_ref[:, 0]
+    loc_mask = torch.zeros((1, nx, nt), dtype=torch.float64)
+    loc_mask[:, nx // 4 : 3 * nx // 4, :] = 1.0
+    res = estimate_3way_dwr_burgers_dirichlet(
+        u_act=u_act, u_ref=u_ref, u0_col=u0,
+        idx_act=idx, idx_ref=idx, triple_act=tri, triple_ref=tri,
+        kx=kx, kt_act=kt, kt_ref=kt, t_rec=t_grid, loc_mask=loc_mask,
+        nu=0.02, sigma=0.12, dt_adj=1.0e-2, compute_nn_second_order=True,
+    )
+    for qname, rec in res.items():
+        rho = rec["rho_lin"]
+        assert 0.0 <= rho <= 1.0, f"rho_lin out of [0,1] for {qname}: {rho}"
+        eta1 = rec["eta_NN_1"]
+        eta2 = rec["eta_NN_2"]
+        expected = abs(eta2 - eta1) / (abs(eta1) + abs(eta2 - eta1) + 1.0e-12)
+        assert abs(rho - expected) < 1.0e-9, f"rho_lin mismatch for {qname}: {rho} vs {expected}"
+
+
+def test_dirichlet_interior_shock_physics() -> None:
+    """Interior-shock ICs have expansion walls (zero wall compression) and interior shock peak."""
+    nx, nt, kx, kt = 65, 21, 3, 3
+    dx = 1.0 / (nx - 1)
+    x_grid = torch.linspace(0.0, 1.0, nx, dtype=torch.float64)
+    t_grid = torch.linspace(0.0, 1.0, nt, dtype=torch.float64)
+    u0, coeffs = sample_dirichlet_burgers_interior_shock_ics(
+        4, x_grid, generator=torch.Generator().manual_seed(2026)
+    )
+    assert float(u0[:, 0].abs().max()) == 0.0
+    assert float(u0[:, -1].abs().max()) == 0.0
+    # Analytic expansion condition at x=0 and x=1: 2*a2 > |a1| + 3*|a3|
+    assert (2.0 * coeffs[:, 1] > coeffs[:, 0].abs() + 3.0 * coeffs[:, 2].abs()).all()
+
+    idx = MultiIndexSet(num_modes_k=kx * kt, max_order_p=1)
+    tri = WickTripleProduct(idx)
+    uw = solve_classical_wce_burgers_dirichlet(
+        u0, nu=0.008, sigma=0.20, index_set=idx, triple_product=tri, kx=kx, kt=kt, dt=4.0e-3, t_record=t_grid
+    )
+    u0_bar = uw[:, 0]
+    # Oscillation-free central-FD check (no overshoot beyond initial amplitude)
+    max_init = u0.abs().amax(dim=1)
+    max_final = u0_bar[:, :, -1].abs().amax(dim=1)
+    assert (max_final <= max_init + 1.0e-3).all(), f"FD overshoot: {max_final} vs {max_init}"
+
+    du_dx = fd_d1_dirichlet(u0_bar, dx=dx, dim=1)
+    comp = torch.clamp(-du_dx, min=0.0)
+    # Zero wall compression at both wall-adjacent interior nodes
+    assert float(comp[:, 1, :].max()) == 0.0
+    assert float(comp[:, -2, :].max()) == 0.0
+    # Peak compression at t=T lies cleanly in interior x in [0.30, 0.70]
+    x_peak = x_grid[comp[:, :, -1].argmax(dim=1)]
+    assert ((x_peak >= 0.30) & (x_peak <= 0.70)).all(), f"Shock not interior: {x_peak}"

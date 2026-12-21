@@ -128,6 +128,40 @@ def sample_dirichlet_burgers_ics(
     return u0, coeffs
 
 
+def sample_dirichlet_burgers_interior_shock_ics(
+    batch_size: int,
+    x_grid: torch.Tensor,
+    generator: torch.Generator | None = None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Sample interior-shock sine-mode ICs with expansion at both Dirichlet walls.
+
+    Draws a2 ~ U[0.35, 0.65], a1 ~ U[-0.12, 0.12], a3 ~ U[-0.08, 0.08].
+    Since 2*a2 >= 0.70 > |a1| + 3*|a3| <= 0.36, du0/dx > 0 at x=0 and x=1
+    (pure expansion walls, zero wall compression), while opposing waves collide
+    at an interior shock near x ~ 0.5 where stochastic variance peaks.
+    Cell Reynolds number at nu = 0.008, Nx = 65 is Re_dx <= 1.27 < 2.0.
+    """
+    device = x_grid.device
+    dtype = x_grid.dtype
+
+    def _u(lo: float, hi: float) -> torch.Tensor:
+        r = torch.rand(batch_size, generator=generator, dtype=dtype).to(device)
+        return lo + (hi - lo) * r
+
+    a1 = _u(-0.12, 0.12)
+    a2 = _u(0.35, 0.65)
+    a3 = _u(-0.08, 0.08)
+    coeffs = torch.stack([a1, a2, a3], dim=-1)
+    u0 = (
+        a1[:, None] * torch.sin(math.pi * x_grid)[None]
+        + a2[:, None] * torch.sin(2.0 * math.pi * x_grid)[None]
+        + a3[:, None] * torch.sin(3.0 * math.pi * x_grid)[None]
+    )
+    u0[:, 0] = 0.0
+    u0[:, -1] = 0.0
+    return u0, coeffs
+
+
 def _build_cn_step_matrix(
     n_int: int, dx: float, nu: float, dt: float, device: torch.device, dtype: torch.dtype
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -998,8 +1032,8 @@ def estimate_3way_dwr_burgers_dirichlet(
             "dQ_shell_true": float((q_ref[qname] - q_ref_emb[qname]).mean().item()),
             "rho_lin": float(
                 (
-                    (eta_nn_1.abs() + q_e_nn[qname].abs() + eta_hess.abs()).mean()
-                    / (dq_nn_true.abs().mean() + eps_d)
+                    (q_e_nn[qname] + eta_hess).mean().abs()
+                    / (eta_nn_1.mean().abs() + (q_e_nn[qname] + eta_hess).mean().abs() + eps_d)
                 ).item()
             ) if compute_nn_second_order else 0.0,
             "Q_ref_mean": float(q_ref[qname].mean().item()),
