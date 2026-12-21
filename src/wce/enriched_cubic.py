@@ -231,21 +231,25 @@ class EnrichedCubicContraction:
             out.index_add_(1, cb_g[start:end], terms)
         return out
 
-    def eval_cubic(self, u_modes: torch.Tensor, q_order: int = 2) -> torch.Tensor:
+    def eval_cubic(
+        self, u_modes: torch.Tensor, q_order: int = 2, chunk_size: int = 2048
+    ) -> torch.Tensor:
         """Evaluate enriched cubic projection C_{2, Q}(u) for Q in {2, 3, 4}."""
         if q_order not in (2, 3, 4):
             raise ValueError(f"q_order must be in {{2, 3, 4}}, got {q_order}.")
-        u2_p2 = self.triple_p2.product(u_modes, u_modes)
-        out = self.triple_p2.product(u_modes, u2_p2)
+        u2_p2 = self.triple_p2.product(u_modes, u_modes, chunk_size=chunk_size)
+        out = self.triple_p2.product(u_modes, u2_p2, chunk_size=chunk_size)
         if q_order >= 3:
-            u2_3 = self._eval_tail_u2(u_modes, self.sq3, self.n_tail3)
-            out = out + self._contract_tail(u_modes, u2_3, self.cb3)
+            u2_3 = self._eval_tail_u2(u_modes, self.sq3, self.n_tail3, chunk_size=chunk_size)
+            out = out + self._contract_tail(u_modes, u2_3, self.cb3, chunk_size=chunk_size)
         if q_order == 4:
-            u2_4 = self._eval_tail_u2(u_modes, self.sq4, self.n_tail4)
-            out = out + self._contract_tail(u_modes, u2_4, self.cb4)
+            u2_4 = self._eval_tail_u2(u_modes, self.sq4, self.n_tail4, chunk_size=chunk_size)
+            out = out + self._contract_tail(u_modes, u2_4, self.cb4, chunk_size=chunk_size)
         return out
 
-    def closure_indicator_dp(self, u_modes: torch.Tensor, q_order: int = 2) -> torch.Tensor:
+    def closure_indicator_dp(
+        self, u_modes: torch.Tensor, q_order: int = 2, chunk_size: int = 2048
+    ) -> torch.Tensor:
         """Compute exact D_{2, Q}(u) = 0.25 ||(I - Pi_{M, Q})(u^2)||_{L^2(P)}^2 per point."""
         if q_order not in (2, 3, 4):
             raise ValueError(f"q_order must be in {{2, 3, 4}}, got {q_order}.")
@@ -255,10 +259,10 @@ class EnrichedCubicContraction:
                 dtype=u_modes.dtype,
                 device=u_modes.device,
             )
-        u2_4 = self._eval_tail_u2(u_modes, self.sq4, self.n_tail4)
+        u2_4 = self._eval_tail_u2(u_modes, self.sq4, self.n_tail4, chunk_size=chunk_size)
         tail_energy = (u2_4 ** 2).sum(dim=1)
         if q_order == 2:
-            u2_3 = self._eval_tail_u2(u_modes, self.sq3, self.n_tail3)
+            u2_3 = self._eval_tail_u2(u_modes, self.sq3, self.n_tail3, chunk_size=chunk_size)
             tail_energy = tail_energy + (u2_3 ** 2).sum(dim=1)
         return 0.25 * tail_energy
 

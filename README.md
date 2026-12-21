@@ -26,6 +26,7 @@ Reference implementation, reproducible diagnostics, multi-seed GPU benchmarks, a
 | **1D Burgers $T=2.0$ Stress Test** (3 seeds, 2000 ep, 4000-MC) | `signed_comp_energy` vs. `uniform` ($e_{\mathrm{var}}$, $Q_{\mathrm{st}}$, $Q_T$) | $Q_{\mathrm{loc}}$: $0.0215$ vs. $0.2380$ ($11.1\times$); MC $Q_{\mathrm{st}}$: $0.1388$ vs. $0.2338$ | $e_{\mathrm{var}}$: $-22.3\%$ ($0.3834$ vs. $0.4934$); MC $Q_T$: $2.0\times$ ($0.1628$ vs. $0.3232$) | [run_s7_strengthening_gpu.py](experiments/run_s7_strengthening_gpu.py) |
 | **IC-Anchored Péclet Gate (S8)** (3 seeds, 1D $T=2.0$ & 2D $T=1.0$) | `ic_peclet_gated_comp_energy` vs. fixed-$c$ (`B_norm`, `e_var`, `Q_st`/`Q_T`) | 1D: $-0.0017$ vs. $+0.0551$, $0.1923$ vs. $0.2387$; 2D: $+0.0193$, $Q_{\mathrm{st}}$ $0.0233$ | 1D: $0.4241$ (vs. $0.4934$ uniform); 2D: $0.4195 \pm 0.0058$ (vs. $0.4184 \pm 0.0205$) | [run_s8_activity_gate_gpu.py](experiments/run_s8_activity_gate_gpu.py) |
 | **Stochastic Allen--Cahn** (3 seeds, 1500 ep, $Q_{\mathrm{st}}$) | `Kt5_P1_J16` ($36.5\,\mathrm{s}$) vs. `Kt3_P2_J55` ($94.5\,\mathrm{s}$) | $0.0249 \pm 0.0009$ vs. $0.1353 \pm 0.0006$ | $0.0281 \pm 0.0007$ vs. $0.1228 \pm 0.0004$ | [run_milestone3_adaptive_ouu_gpu.py](experiments/run_milestone3_adaptive_ouu_gpu.py) |
+| **2D Allen--Cahn Closure (S9)** ($24\times 24\times 21$, $J=55$, 3 seeds) | $\mathcal{C}_{2,3}$ vs. $\mathcal{C}_{2,2}$ (classical vs. $\mathcal{C}_{2,4}$; live gate) | $e_{\mathrm{var}}$: $50.4\times$, $Q_T$: $105\times$ ($2.27\times$ faster); gate $59.7\%$ | $e_{\mathrm{var}}$: $20.5\times$, $Q_T$: $131\times$ (MC $6.02\%$ vs. $8.36\%$); gate $59.7\%$ | [run_s9_allencahn_2d_gpu.py](experiments/run_s9_allencahn_2d_gpu.py) |
 | **Full-Res 3-Way DWR** (12 ICs, $N_x=N_t=64$) | Burgers axis ID & Allen--Cahn effectivities | Burgers: $12/12$ exact axis; AC $I_{K_t} \in [0.983, 1.005]$ | AC $I_P \in [1.011, 1.143]$; per-IC $\mathrm{med}\,\lvert I_{\mathrm{NN}}^{(2)}\rvert \in [0.898, 1.128]$ | [run_s6_strengthening_gpu.py](experiments/run_s6_strengthening_gpu.py) |
 
 ### 60-Query Risk-Averse OUU Campaign (12 targets × 5 $\beta_{\mathrm{risk}}$, $N_{\mathrm{MC}}=4000$ validation)
@@ -39,11 +40,11 @@ Reference implementation, reproducible diagnostics, multi-seed GPU benchmarks, a
 ```text
 .
 ├── configs/                 # Training and evaluation YAML configurations
-├── experiments/             # CPU diagnostic audits (gap_audit/) and GPU suites (milestone1–4, s1, s4–s8)
+├── experiments/             # CPU diagnostic audits (gap_audit/) and GPU suites (milestone1–4, s1, s4–s9)
 ├── scripts/                 # Paper figure & table generation and Kaggle utilities
 ├── src/
 │   ├── diagnostics/         # Tangent amplification and 3-way DWR estimators (Burgers & Allen--Cahn)
-│   ├── models/              # Transport-aligned 1D & 2D mass-conserving DeepONet / WCE models
+│   ├── models/              # Transport-aligned 1D & 2D mass-conserving DeepONet / WCE models (incl. 2D Allen--Cahn)
 │   ├── training/            # Mode-0-unweighted Burgers & adaptive Allen--Cahn losses
 │   └── wce/                 # Wiener chaos multi-indices, Wick products, enriched closure
 ├── tests/                   # Unit tests for primitives, Malliavin/Wick ops, DWR, activity gate, and losses
@@ -80,6 +81,7 @@ python -m experiments.run_s5_strengthening_gpu --device cuda --output-dir result
 python -m experiments.run_s6_strengthening_gpu --device cuda --output-dir results/s6
 python -m experiments.run_s7_strengthening_gpu --device cuda --out-dir results/s7_strengthening
 python -m experiments.run_s8_activity_gate_gpu --scheme ic_peclet_gated_comp_energy --out-dir results/s8_ic_peclet
+python -m experiments.run_s9_allencahn_2d_gpu --device cuda --out-dir results/s9_allencahn_2d
 ```
 
 ## License
