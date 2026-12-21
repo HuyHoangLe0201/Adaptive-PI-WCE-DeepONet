@@ -1,0 +1,16 @@
+{
+  "id": "hoangle0201/gap-1-1-s12-cubic-flux-spde-gpu",
+  "title": "Gap 1.1 S12 Cubic-Flux SPDE GPU",
+  "code_file": "run_s12.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [
+    "hoangle0201/gap-1-1-adaptive-wce"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

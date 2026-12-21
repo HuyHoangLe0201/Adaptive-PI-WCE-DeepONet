@@ -1,0 +1,16 @@
+{
+  "id": "hoangle0201/gap-1-1-s13-3-seed-ouu-dwr-gpu",
+  "title": "Gap 1.1 S13 3-Seed OUU & DWR GPU",
+  "code_file": "run_s13.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [
+    "hoangle0201/gap-1-1-adaptive-wce"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

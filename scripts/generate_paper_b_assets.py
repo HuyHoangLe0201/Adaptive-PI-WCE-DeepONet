@@ -263,10 +263,21 @@ def make_fig4_allencahn(m3: dict, s6: dict) -> None:
     xp = np.arange(len(bars_spec))
     vals_eff = [b[1] for b in bars_spec]
     cols_eff = [b[2] for b in bars_spec]
-    ax.bar(xp, vals_eff, 0.62, color=cols_eff, edgecolor="black", linewidth=0.5)
-    ax.axhline(1.0, color=OKABE_GRAY, linestyle="--", linewidth=1.2, label="Exact effectivity ($I = 1$)")
+    ax.bar(xp, vals_eff, 0.62, color=cols_eff, edgecolor="black", linewidth=0.5, zorder=2)
+    ax.axhline(1.0, color=OKABE_GRAY, linestyle="--", linewidth=1.2, label="Exact effectivity ($I = 1$)", zorder=1)
     for i, v in enumerate(vals_eff):
-        ax.text(xp[i], v + 0.025, f"{v:.2f}", ha="center", va="bottom", fontsize=9.2, fontweight="bold", color=OKABE_NAVY)
+        ax.text(
+            xp[i],
+            v + 0.025,
+            f"{v:.2f}",
+            ha="center",
+            va="bottom",
+            fontsize=9.2,
+            fontweight="bold",
+            color=OKABE_NAVY,
+            zorder=5,
+            bbox=dict(boxstyle="round,pad=0.06", fc="white", ec="none", alpha=0.88),
+        )
 
     ax.set_xticks(xp)
     ax.set_xticklabels([b[0] for b in bars_spec], fontsize=10.3)
