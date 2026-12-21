@@ -916,8 +916,14 @@ def estimate_3way_dwr_burgers_dirichlet(
     sigma: float,
     dt_adj: float = 4.0e-3,
     compute_nn_second_order: bool = True,
+    zero_active_residual: bool = False,
 ) -> Dict[str, Dict[str, float]]:
-    """Hybrid first+second-order three-way DWR estimator on non-periodic Dirichlet domain."""
+    """Hybrid first+second-order three-way DWR estimator on non-periodic Dirichlet domain.
+
+    Set ``zero_active_residual=True`` for clean-shell classical WCE truncation audits
+    so coarse-grid finite-difference recording error does not inject spurious active
+    neural residual into ``eta_NN``.
+    """
     bs, j_act, nx, nt_rec = u_act.shape
     dx = 1.0 / (nx - 1)
     device = u_act.device
@@ -925,31 +931,35 @@ def estimate_3way_dwr_burgers_dirichlet(
     u_act_emb = embed_active_state_into_ref(u_act, idx_act, idx_ref, kx, kt_act, kt_ref)
     act_all_ids = torch.nonzero(parts["act_all"].to(device), as_tuple=False).squeeze(-1)
 
-    dt_rec = float((t_rec[1] - t_rec[0]).item()) if nt_rec > 1 else 1.0
-    u_t = torch.gradient(u_act, spacing=(dt_rec,), dim=-1)[0]
-    u_xx = fd_d2_dirichlet(u_act, dx=dx, dim=2)
-    flat_a = u_act.permute(0, 3, 1, 2).reshape(bs * nt_rec, j_act, nx)
-    conv_a = (
-        0.5 * fd_d1_dirichlet(fast_wick_triple_product(flat_a, flat_a, triple_act), dx=dx, dim=-1)
-    ).reshape(bs, nt_rec, j_act, nx).permute(0, 2, 3, 1)
+    if zero_active_residual:
+        res_act = torch.zeros_like(u_act)
+        e_ic = torch.zeros((bs, j_act, nx), device=device, dtype=u_act.dtype)
+    else:
+        dt_rec = float((t_rec[1] - t_rec[0]).item()) if nt_rec > 1 else 1.0
+        u_t = torch.gradient(u_act, spacing=(dt_rec,), dim=-1)[0]
+        u_xx = fd_d2_dirichlet(u_act, dx=dx, dim=2)
+        flat_a = u_act.permute(0, 3, 1, 2).reshape(bs * nt_rec, j_act, nx)
+        conv_a = (
+            0.5 * fd_d1_dirichlet(fast_wick_triple_product(flat_a, flat_a, triple_act), dx=dx, dim=-1)
+        ).reshape(bs, nt_rec, j_act, nx).permute(0, 2, 3, 1)
 
-    x_grid = torch.linspace(0.0, 1.0, nx, device=device, dtype=u_act.dtype)
-    psi_a = eval_dirichlet_spacetime_basis(x_grid, t_rec, kx, kt_act, t_max=1.0)
-    forcing_a = torch.zeros_like(u_act)
-    if idx_act.coupling_target.numel() > 0:
-        tgt_a = idx_act.coupling_target.to(device)
-        src_a = idx_act.coupling_source.to(device)
-        mode_a = idx_act.coupling_mode.to(device)
-        w_a = idx_act.coupling_weight.to(device).view(1, -1, 1, 1)
-        forcing_a.index_add_(1, tgt_a, u_act[:, src_a] * (sigma * w_a * psi_a[mode_a].unsqueeze(0)))
-    res_act = u_t + conv_a - nu * u_xx - forcing_a
-    res_act[:, :, 0, :] = 0.0
-    res_act[:, :, -1, :] = 0.0
+        x_grid = torch.linspace(0.0, 1.0, nx, device=device, dtype=u_act.dtype)
+        psi_a = eval_dirichlet_spacetime_basis(x_grid, t_rec, kx, kt_act, t_max=1.0)
+        forcing_a = torch.zeros_like(u_act)
+        if idx_act.coupling_target.numel() > 0:
+            tgt_a = idx_act.coupling_target.to(device)
+            src_a = idx_act.coupling_source.to(device)
+            mode_a = idx_act.coupling_mode.to(device)
+            w_a = idx_act.coupling_weight.to(device).view(1, -1, 1, 1)
+            forcing_a.index_add_(1, tgt_a, u_act[:, src_a] * (sigma * w_a * psi_a[mode_a].unsqueeze(0)))
+        res_act = u_t + conv_a - nu * u_xx - forcing_a
+        res_act[:, :, 0, :] = 0.0
+        res_act[:, :, -1, :] = 0.0
 
-    e_ic = torch.zeros((bs, j_act, nx), device=device, dtype=u_act.dtype)
-    e_ic[:, 0, 1:-1] = u0_col[:, 1:-1] - u_act[:, 0, 1:-1, 0]
-    if j_act > 1:
-        e_ic[:, 1:, 1:-1] = -u_act[:, 1:, 1:-1, 0]
+        e_ic = torch.zeros((bs, j_act, nx), device=device, dtype=u_act.dtype)
+        e_ic[:, 0, 1:-1] = u0_col[:, 1:-1] - u_act[:, 0, 1:-1, 0]
+        if j_act > 1:
+            e_ic[:, 1:, 1:-1] = -u_act[:, 1:, 1:-1, 0]
 
     e_shell_all = solve_tangent_shell_burgers_dirichlet(
         u_act_emb, idx_ref, parts, kx, kt_ref, t_rec, nu, sigma, triple_ref, dt=dt_adj
@@ -980,7 +990,7 @@ def estimate_3way_dwr_burgers_dirichlet(
     fb_tot = _compute_dirichlet_nl_act(u_act_emb + e_shell_all, triple_ref, act_all_ids) - nl_base
     fb_co = fb_tot - fb_kt - fb_p
 
-    if compute_nn_second_order:
+    if compute_nn_second_order and not zero_active_residual:
         e_nn_lin = solve_active_tangent_burgers_dirichlet(
             u_act, res_act, u0_col, idx_act, triple_act, kx, kt_act, t_rec, nu, sigma, dt=dt_adj
         )
@@ -1016,17 +1026,21 @@ def estimate_3way_dwr_burgers_dirichlet(
         dq_nn_true = q_ref_emb[qname] - q_act[qname]
         eta_tot_2 = eta_nn_2 + eta_kt_net + eta_p_net + eta_co_net
         eps_d = 1.0e-12
+        dq_mean = float(dq_true.mean().item())
+        eta_tot_mean = float(eta_tot_2.mean().item())
+        i_tot_signed = eta_tot_mean / dq_mean if abs(dq_mean) > eps_d else 0.0
         i_nn_2 = (eta_nn_2 / (dq_nn_true.abs() + eps_d) * dq_nn_true.sign()).median().item()
         out[qname] = {
-            "dQ_true": float(dq_true.mean().item()),
+            "dQ_true": dq_mean,
             "dQ_nn_true": float(dq_nn_true.mean().item()),
             "eta_NN_1": float(eta_nn_1.mean().item()),
             "eta_NN_2": float(eta_nn_2.mean().item()),
             "eta_Kt_net": float(eta_kt_net.mean().item()),
             "eta_P_net": float(eta_p_net.mean().item()),
             "eta_corner_net": float(eta_co_net.mean().item()),
-            "eta_tot_2": float(eta_tot_2.mean().item()),
-            "I_tot_2": float((eta_tot_2.abs().mean() / (dq_true.abs().mean() + eps_d)).item()),
+            "eta_tot_2": eta_tot_mean,
+            "I_tot_2": float(i_tot_signed),
+            "I_tot_2_unsigned": float((eta_tot_2.abs().mean() / (dq_true.abs().mean() + eps_d)).item()),
             "I_NN_2_per_ic_med": float(abs(i_nn_2)),
             "I_Kt_net": float((eta_kt_net.sum() / ((q_ref[qname] - q_ref_emb[qname]).sum() + eps_d)).item()),
             "dQ_shell_true": float((q_ref[qname] - q_ref_emb[qname]).mean().item()),
@@ -1035,7 +1049,7 @@ def estimate_3way_dwr_burgers_dirichlet(
                     (q_e_nn[qname] + eta_hess).mean().abs()
                     / (eta_nn_1.mean().abs() + (q_e_nn[qname] + eta_hess).mean().abs() + eps_d)
                 ).item()
-            ) if compute_nn_second_order else 0.0,
+            ) if (compute_nn_second_order and not zero_active_residual) else 0.0,
             "Q_ref_mean": float(q_ref[qname].mean().item()),
         }
     return out

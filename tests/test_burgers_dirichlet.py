@@ -284,3 +284,64 @@ def test_dirichlet_interior_shock_physics() -> None:
     # Peak compression at t=T lies cleanly in interior x in [0.30, 0.70]
     x_peak = x_grid[comp[:, :, -1].argmax(dim=1)]
     assert ((x_peak >= 0.30) & (x_peak <= 0.70)).all(), f"Shock not interior: {x_peak}"
+
+
+def test_dirichlet_clean_shell_zero_active_residual() -> None:
+    """Clean-shell audit with zero_active_residual=True zeroes eta_NN and sums only shell terms."""
+    nx, nt, kx, kt_lo, kt_hi = 33, 13, 2, 2, 3
+    x_grid = torch.linspace(0.0, 1.0, nx, dtype=torch.float64)
+    t_grid = torch.linspace(0.0, 1.0, nt, dtype=torch.float64)
+    u0 = (0.5 * torch.sin(2.0 * math.pi * x_grid)).unsqueeze(0)
+    idx_lo = MultiIndexSet(num_modes_k=kx * kt_lo, max_order_p=1)
+    idx_hi = MultiIndexSet(num_modes_k=kx * kt_hi, max_order_p=2)
+    tri_lo = WickTripleProduct(idx_lo)
+    tri_hi = WickTripleProduct(idx_hi)
+    u_lo = solve_classical_wce_burgers_dirichlet(
+        u0, nu=0.02, sigma=0.12, index_set=idx_lo, triple_product=tri_lo, kx=kx, kt=kt_lo, dt=1.0e-2, t_record=t_grid
+    )
+    u_hi = solve_classical_wce_burgers_dirichlet(
+        u0, nu=0.02, sigma=0.12, index_set=idx_hi, triple_product=tri_hi, kx=kx, kt=kt_hi, dt=1.0e-2, t_record=t_grid
+    )
+    loc_mask = torch.zeros((1, nx, nt), dtype=torch.float64)
+    loc_mask[:, nx // 4 : 3 * nx // 4, :] = 1.0
+    res = estimate_3way_dwr_burgers_dirichlet(
+        u_act=u_lo, u_ref=u_hi, u0_col=u0,
+        idx_act=idx_lo, idx_ref=idx_hi, triple_act=tri_lo, triple_ref=tri_hi,
+        kx=kx, kt_act=kt_lo, kt_ref=kt_hi, t_rec=t_grid, loc_mask=loc_mask,
+        nu=0.02, sigma=0.12, dt_adj=1.0e-2, compute_nn_second_order=False,
+        zero_active_residual=True,
+    )
+    for qname, rec in res.items():
+        assert rec["eta_NN_1"] == 0.0, f"eta_NN_1 nonzero for {qname}: {rec['eta_NN_1']}"
+        assert rec["eta_NN_2"] == 0.0, f"eta_NN_2 nonzero for {qname}: {rec['eta_NN_2']}"
+        assert rec["rho_lin"] == 0.0, f"rho_lin nonzero for {qname}: {rec['rho_lin']}"
+        shell_sum = rec["eta_Kt_net"] + rec["eta_P_net"] + rec["eta_corner_net"]
+        assert abs(rec["eta_tot_2"] - shell_sum) < 1.0e-12, f"eta_tot_2 mismatch for {qname}"
+
+
+def test_dirichlet_i_tot_2_is_signed() -> None:
+    """I_tot_2 must preserve sign matching batch-mean eta_tot_2 / dQ_true."""
+    nx, nt, kx, kt = 33, 13, 2, 2
+    x_grid = torch.linspace(0.0, 1.0, nx, dtype=torch.float64)
+    t_grid = torch.linspace(0.0, 1.0, nt, dtype=torch.float64)
+    u0 = (0.5 * torch.sin(2.0 * math.pi * x_grid)).unsqueeze(0)
+    idx = MultiIndexSet(num_modes_k=kx * kt, max_order_p=1)
+    tri = WickTripleProduct(idx)
+    u_ref = solve_classical_wce_burgers_dirichlet(
+        u0, nu=0.02, sigma=0.12, index_set=idx, triple_product=tri, kx=kx, kt=kt, dt=1.0e-2, t_record=t_grid
+    )
+    # Flip sign of active stochastic error relative to reference to ensure exact sign preservation
+    u_act = u_ref.clone()
+    u_act[:, 1:] = 1.20 * u_ref[:, 1:]
+    loc_mask = torch.zeros((1, nx, nt), dtype=torch.float64)
+    loc_mask[:, nx // 4 : 3 * nx // 4, :] = 1.0
+    res = estimate_3way_dwr_burgers_dirichlet(
+        u_act=u_act, u_ref=u_ref, u0_col=u0,
+        idx_act=idx, idx_ref=idx, triple_act=tri, triple_ref=tri,
+        kx=kx, kt_act=kt, kt_ref=kt, t_rec=t_grid, loc_mask=loc_mask,
+        nu=0.02, sigma=0.12, dt_adj=1.0e-2, compute_nn_second_order=True,
+    )
+    for qname, rec in res.items():
+        if abs(rec["dQ_true"]) > 1.0e-12:
+            expected = rec["eta_tot_2"] / rec["dQ_true"]
+            assert abs(rec["I_tot_2"] - expected) < 1.0e-9, f"I_tot_2 mismatch for {qname}: {rec['I_tot_2']} vs {expected}"

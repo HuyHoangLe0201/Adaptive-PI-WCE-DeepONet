@@ -255,6 +255,7 @@ def main() -> None:
             idx_act=idx_lo, idx_ref=idx_set, triple_act=tri_lo, triple_ref=tri_set,
             kx=kx, kt_act=kt_clean_lo, kt_ref=kt, t_rec=t_grid, loc_mask=masks[rname][:n_dwr],
             nu=nu_v, sigma=sig_v, dt_adj=dt_adj, compute_nn_second_order=False,
+            zero_active_residual=True,
         )
         print(f"[DWR clean {rname[:3]}] " + " ".join(f"{q}:I={v['I_tot_2']:.3f}" for q, v in clean_shell_dwr[rname].items()), flush=True)
 

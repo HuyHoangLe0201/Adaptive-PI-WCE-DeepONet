@@ -296,7 +296,7 @@ def make_fig5_ouu(s5: dict) -> None:
         ws_m.append(float(np.mean([q["certificate"]["subopt_warm_start_1step"] for q in sub])) * 1e3)
         bd_m.append(float(np.mean([q["certificate"]["two_delta_bar_bound"] for q in sub])) * 1e3)
 
-    ax.plot(betas, bd_m, "^:", color=OKABE_GRAY, lw=1.7, ms=6.2, label=r"Prop. 2 bound $2\bar{\delta}$ (60/60 hold)")
+    ax.plot(betas, bd_m, "^:", color=OKABE_GRAY, lw=1.7, ms=6.2, label=r"Prop. 2 bound $2\bar{\delta}_{2\mathrm{pt}}$ (60/60 hold)")
     ax.plot(betas, p1_m, "s--", color=OKABE_ORANGE, lw=1.9, ms=6.5, label=r"Surr. $(5,1)$ vs. AD-WCE")
     ax.plot(betas, p2_m, "o-", color=OKABE_BLUE, lw=2.0, ms=6.5, label=r"Surr. $(5,2)$ vs. AD-WCE")
     ax.plot(betas, ws_m, "d-", color=OKABE_GREEN, lw=1.7, ms=5.8, label=r"$(5,2)$ + 1-step polish")
@@ -321,16 +321,20 @@ def make_fig5_ouu(s5: dict) -> None:
     off_vals = [off_s, off_s, 0.0, 0.0]
     on_vals = [
         float(tots["surr_P2"]),
-        float(tots["surr_P2"]) + float(tots["warm_start_1step"]),
+        float(tots["surr_P2"]),
         float(tots["wce_ad_52"]),
         float(c["projected_fd52_s"]),
     ]
+    ws_vals = [0.0, float(tots["warm_start_1step"]), 0.0, 0.0]
+    bottoms_ws = [ov + nv for ov, nv in zip(off_vals, on_vals)]
     xm = np.arange(len(methods))
     ax.bar(xm, off_vals, 0.56, color="#CBD5E1", edgecolor="black", linewidth=0.5, label="Offline training (241.6 s)")
-    ax.bar(xm, on_vals, 0.56, bottom=off_vals, color=[OKABE_GREEN, OKABE_BLUE, OKABE_ORANGE, OKABE_VERM],
+    ax.bar(xm, on_vals, 0.56, bottom=off_vals, color=[OKABE_GREEN, OKABE_GREEN, OKABE_ORANGE, OKABE_VERM],
            edgecolor="black", linewidth=0.5, label="Online 60-query solve")
-    for i, (ov, nv) in enumerate(zip(off_vals, on_vals)):
-        tot_v = ov + nv
+    ax.bar(xm, ws_vals, 0.56, bottom=bottoms_ws, color=OKABE_BLUE,
+           edgecolor="black", linewidth=0.5, label="1-step AD-WCE polish")
+    for i, (ov, nv, wv) in enumerate(zip(off_vals, on_vals, ws_vals)):
+        tot_v = ov + nv + wv
         ax.text(xm[i], tot_v + 32.0, f"{tot_v:.0f} s",
                 ha="center", va="bottom", fontsize=9.6, fontweight="bold", color=OKABE_NAVY)
 
@@ -340,7 +344,7 @@ def make_fig5_ouu(s5: dict) -> None:
     ax.set_ylim(0.0, 1740.0)
     ax.set_title("(b) End-to-end 60-query break-even (T4 GPU)")
     ax.text(
-        0.04, 0.78,
+        0.04, 0.71,
         f"Break-even: {c['break_even_queries_vs_ad52']:.1f} queries\n"
         f"Online: {c['online_speedup_p2_vs_ad52']:.1f}$\\times$ vs. AD-WCE\n"
         f"WS1 online: {c['online_speedup_p2_ws1_vs_ad52']:.1f}$\\times$",

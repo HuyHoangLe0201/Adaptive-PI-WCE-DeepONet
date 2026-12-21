@@ -436,6 +436,7 @@ def run_part_s10a_dirichlet(device: torch.device, smoke: bool) -> Dict[str, obje
             idx_act=idx_low, idx_ref=idx_set, triple_act=tri_low, triple_ref=tri_set,
             kx=kx, kt_act=kt_low, kt_ref=kt, t_rec=t_grid, loc_mask=masks[rname][:n_dwr],
             nu=nu_v, sigma=sig_v, dt_adj=dt_adj, compute_nn_second_order=False,
+            zero_active_residual=True,
         )
 
     schemes = ["uniform", "unsigned_grad", "signed_comp_energy", "ic_peclet_gated_comp_energy"]

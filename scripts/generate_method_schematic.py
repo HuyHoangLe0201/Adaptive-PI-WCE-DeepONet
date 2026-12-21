@@ -61,7 +61,7 @@ def _draw_panel_a(ax: plt.Axes) -> None:
     bx0, bx1, by0, by1 = 0.05, 0.96, 0.44, 0.85
     px = bx0 + x * (bx1 - bx0)
     # Leave generous headroom above the curve for labels
-    u_min, u_max = u_prof.min() - 0.10, u_prof.max() + 0.34
+    u_min, u_max = u_prof.min() - 0.10, u_prof.max() + 0.44
     py = by0 + (u_prof - u_min) / (u_max - u_min) * (by1 - by0)
 
     ax.add_patch(Rectangle((bx0, by0), bx1 - bx0, by1 - by0, facecolor="#FFFFFF", edgecolor="#CBD5E1", lw=0.75, zorder=1))
@@ -88,11 +88,11 @@ def _draw_panel_a(ax: plt.Axes) -> None:
     )
     ax.text(
         bx0 + 0.81 * (bx1 - bx0), by0 + 0.28,
-        "Periodic $\\mathbb{T}_L^d$\nbase flow $\\hat{u}_{\\mathbf{0}}$",
+        "Base flow $\\hat{u}_{\\mathbf{0}}$\n($\\mathbb{T}_L^d$ or $\\mathcal{D}$)",
         fontsize=10.6, color=C_NAVY, ha="center", va="center", linespacing=1.16, zorder=5,
     )
 
-    ax.text(0.505, by0 - 0.025, "Spatial coordinate $x$ (periodic)", fontsize=10.5, color="#475569", ha="center", va="top")
+    ax.text(0.415, by0 - 0.025, "Spatial coordinate $x$", fontsize=10.5, color="#475569", ha="center", va="top")
 
     # Bottom decoupled boxes
     box_y, box_h = 0.055, 0.245

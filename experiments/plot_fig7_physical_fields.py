@@ -56,8 +56,8 @@ def make_fig7(npz_path: Path, pdf_out: Path, png_out: Path | None = None) -> Non
     })
 
     fig, axes = plt.subplots(2, 4, figsize=(10.6, 5.25), constrained_layout=True)
-    extent_b = [float(bx[0]), float(bx[-1]), float(by[0]), float(by[-1])]
-    extent_a = [float(ax_g[0]), float(ax_g[-1]), float(ay_g[0]), float(ay_g[-1])]
+    extent_b = [0.0, 1.0, 0.0, 1.0]
+    extent_a = [0.0, 1.0, 0.0, 1.0]
 
     # Transpose (nx, ny) -> (ny, nx) for origin='lower' with x horizontal, y vertical
     def _tr(arr: np.ndarray) -> np.ndarray:
@@ -67,7 +67,9 @@ def make_fig7(npz_path: Path, pdf_out: Path, png_out: Path | None = None) -> Non
     im0 = axes[0, 0].imshow(_tr(u_bar), origin="lower", extent=extent_b, cmap="viridis", aspect="equal")
     cs_levels = np.linspace(float(comp_div.max()) * 0.35, float(comp_div.max()) * 0.85, 3)
     if float(comp_div.max()) > 1e-6:
-        bxx, byy = np.meshgrid(bx, by, indexing="ij")
+        dx_b = 1.0 / len(bx)
+        dy_b = 1.0 / len(by)
+        bxx, byy = np.meshgrid((np.arange(len(bx)) + 0.5) * dx_b, (np.arange(len(by)) + 0.5) * dy_b, indexing="ij")
         axes[0, 0].contour(bxx, byy, comp_div, levels=cs_levels, colors="white", linewidths=0.85, alpha=0.92)
     axes[0, 0].set_title(r"(a) 2D Burgers $\bar{u}$ + $(-\nabla\!\cdot\!F')_+$")
     cbar0 = fig.colorbar(im0, ax=axes[0, 0], fraction=0.046, pad=0.03)

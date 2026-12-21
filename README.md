@@ -88,6 +88,7 @@ python -m experiments.run_s9_allencahn_2d_gpu --device cuda --out-dir results/s9
 python -m experiments.run_s10_strengthening_gpu --ckpt-dir results/kaggle_m4_download/results/kaggle_m4 --out-dir results/s10_strengthening
 python -m experiments.run_s10a2_dirichlet_saturated_gpu --out-dir results/s10a2_dirichlet_sat
 python -m experiments.run_s11_dirichlet_interior_shock_gpu --out-dir results/s11_dirichlet_interior_shock
+python -m experiments.run_s11_dirichlet_clean_shell_dwr  # zeroed active residual, signed (3,1)->(5,2) audit
 python experiments/plot_fig7_physical_fields.py --npz results/s10_strengthening/fields_2d_fig7.npz --pdf-out paper/figures/fig7_physical_fields_2d.pdf
 ```
 
