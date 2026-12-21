@@ -103,8 +103,8 @@ def _draw_panel_a(ax: plt.Axes) -> None:
 
     ax.text(0.255, box_y + box_h - 0.022, "Mean mode ($|\\alpha| = 0$)",
             fontsize=11.0, fontweight="bold", color=C_NAVY, ha="center", va="top")
-    ax.text(0.255, box_y + 0.095, "Unit weight ($w = 1$)\nExact mass lift ($\\delta_{\\mathrm{cons}}=1$)\nPreserves $e_{\\mathrm{mean}}$",
-            fontsize=10.4, color=C_DARK, ha="center", va="center", linespacing=1.22)
+    ax.text(0.255, box_y + 0.095, "Unit weight ($w = 1$)\nMass lift (per. Burgers)\nPreserves $e_{\\mathrm{mean}}$",
+            fontsize=10.3, color=C_DARK, ha="center", va="center", linespacing=1.22)
 
     ax.text(0.745, box_y + box_h - 0.022, "Stochastic modes ($|\\alpha| \\geq 1$)",
             fontsize=11.0, fontweight="bold", color="#9A3F00", ha="center", va="top")
@@ -114,7 +114,7 @@ def _draw_panel_a(ax: plt.Axes) -> None:
     # Clean slim arrows (zero text collision)
     _arrow(ax, (0.21, by0 - 0.01), (0.21, box_y + box_h + 0.015), C_BLUE, lw=1.25, mut=11.0)
     _arrow(ax, (0.56, by0 - 0.01), (0.72, box_y + box_h + 0.015), C_ORANGE, lw=1.35, rad=-0.10, mut=11.0)
-    ax.text(0.74, by0 - 0.068, "sg($\\partial_x \\hat{u}_{\\mathbf{0}}$)", fontsize=10.5, color="#9A3F00",
+    ax.text(0.715, by0 - 0.068, "sg($\\nabla\\!\\cdot\\!\\mathbf{F}'(\\hat{u}_{\\mathbf{0}})$)", fontsize=9.8, color="#9A3F00",
             ha="left", va="center")
 
 
@@ -179,9 +179,9 @@ def _draw_panel_b(ax: plt.Axes) -> None:
     ax.text(0.50, dec_y + dec_h - 0.022, "Algorithm 1: Anisotropic Refinement & Regime Monitor",
             fontsize=11.0, fontweight="bold", color=C_NAVY, ha="center", va="top")
     ax.text(0.50, dec_y + 0.056,
-            "Axis $= \\arg\\max\\{|\\eta_{\\mathrm{NN}}^{(2)}|,\\; |\\eta_{K_t}^{\\mathrm{net}}|,\\; |\\eta_P^{\\mathrm{net}}|\\}$  |  "
-            "Flags: $\\rho_{\\mathrm{lin}}$, $D_{2,2} > \\tau_{\\mathrm{cl}}$",
-            fontsize=10.4, color=C_DARK, ha="center", va="center")
+            "Axis $= \\arg\\max\\{|\\eta_{\\mathrm{NN}}^{(2)}|,\\; |\\eta_{K_t}^{\\mathrm{net}}|,\\; |\\eta_P^{\\mathrm{net}}|,\\; |\\eta_{\\mathrm{corner}}^{\\mathrm{net}}|\\}$  |  "
+            "Flags: $\\rho_{\\mathrm{lin}}$, $\\langle D_{2,2}\\rangle > \\tau_{\\mathrm{cl}}$",
+            fontsize=9.1, color=C_DARK, ha="center", va="center")
 
     _arrow(ax, (0.50, gy0 - 0.112), (0.50, dec_y + dec_h + 0.015), C_NAVY, lw=1.3, mut=11.0)
 

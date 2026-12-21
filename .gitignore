@@ -39,7 +39,10 @@ paper/*.spl
 
 # Local manuscript, submission bundles, and experiment outputs
 paper/
-results/
+results/*
+!results/frozen/
+!results/frozen/*.json
+!results/frozen/fields_2d_fig7.npz
 
 # Kaggle staging and download directories
 kaggle/dataset_pkg/

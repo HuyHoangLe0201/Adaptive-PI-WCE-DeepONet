@@ -1,6 +1,6 @@
 # Energy-Calibrated and Goal-Oriented Adaptive Wiener Chaos Operators for Nonlinear Stochastic Partial Differential Equations
 
-Reference implementation, reproducible diagnostics, multi-seed GPU benchmarks, and manuscript sources for *Energy-Calibrated and Goal-Oriented Adaptive Wiener Chaos Operators for Nonlinear Stochastic Partial Differential Equations*.
+Reference implementation, reproducible diagnostics, multi-seed GPU benchmarks, and frozen experimental result logs for *Energy-Calibrated and Goal-Oriented Adaptive Wiener Chaos Operators for Nonlinear Stochastic Partial Differential Equations*.
 
 ## Methodological Highlights
 
@@ -43,7 +43,8 @@ Reference implementation, reproducible diagnostics, multi-seed GPU benchmarks, a
 ```text
 .
 ├── configs/                 # Training and evaluation YAML configurations
-├── experiments/             # CPU diagnostic audits (gap_audit/), GPU suites (milestone1–4, s1, s4–s10a2), Fig. 7 script
+├── experiments/             # CPU diagnostic audits (gap_audit/), GPU suites (milestone1–4, s1, s4–s11), Fig. 7 script
+├── results/frozen/          # Canonical frozen JSON summaries and 2D Fig. 7 diagnostic fields (~880 KB)
 ├── scripts/                 # Paper figure & table generation and Kaggle utilities
 ├── src/
 │   ├── diagnostics/         # Tangent amplification and 3-way DWR estimators (Burgers & Allen--Cahn)
@@ -55,7 +56,7 @@ Reference implementation, reproducible diagnostics, multi-seed GPU benchmarks, a
 └── pyproject.toml           # Package configuration and pytest settings
 ```
 
-Running the diagnostic or GPU scripts writes JSON summaries locally under `results/`.
+Tracked canonical JSON summaries and 2D diagnostic fields live under `results/frozen/`. Running the diagnostic or GPU scripts writes new outputs locally under `results/`.
 
 ## Quick Start & Reproduction
 
@@ -70,7 +71,10 @@ pytest -v
 
 ```bash
 python experiments/run_milestone1_diagnostics.py
+python scripts/generate_method_schematic.py
 python scripts/generate_paper_b_assets.py
+python scripts/generate_fig6_activity_gate.py
+python experiments/plot_fig7_physical_fields.py
 ```
 
 ### 3. Multi-Seed GPU Suites & Strengthening Audits
@@ -79,17 +83,17 @@ python scripts/generate_paper_b_assets.py
 python -m experiments.run_milestone2_burgers_gpu --device cuda --output-dir results/milestone2
 python -m experiments.run_milestone3_adaptive_ouu_gpu --device cuda --output-dir results/milestone3
 python -m experiments.run_milestone4_strengthening_gpu --device cuda --output-dir results/milestone4
-python -m experiments.run_s4_strengthening_gpu --device cuda --output-dir results/s4
-python -m experiments.run_s5_strengthening_gpu --device cuda --output-dir results/s5
-python -m experiments.run_s6_strengthening_gpu --device cuda --output-dir results/s6
-python -m experiments.run_s7_strengthening_gpu --device cuda --out-dir results/s7_strengthening
+python -m experiments.run_s4_strengthening_gpu --device cuda --ckpt-dir results/milestone4 --output-dir results/s4
+python -m experiments.run_s5_strengthening_gpu --device cuda --ckpt-dir results/milestone4 --output-dir results/s5
+python -m experiments.run_s6_strengthening_gpu --ckpt-dir results/milestone4 --out-dir results/s6_strengthening
+python -m experiments.run_s7_strengthening_gpu --out-dir results/s7_strengthening
 python -m experiments.run_s8_activity_gate_gpu --scheme ic_peclet_gated_comp_energy --out-dir results/s8_ic_peclet
 python -m experiments.run_s9_allencahn_2d_gpu --device cuda --out-dir results/s9_allencahn_2d
-python -m experiments.run_s10_strengthening_gpu --ckpt-dir results/kaggle_m4_download/results/kaggle_m4 --out-dir results/s10_strengthening
+python -m experiments.run_s10_strengthening_gpu --ckpt-dir results/milestone4 --out-dir results/s10_strengthening
 python -m experiments.run_s10a2_dirichlet_saturated_gpu --out-dir results/s10a2_dirichlet_sat
 python -m experiments.run_s11_dirichlet_interior_shock_gpu --out-dir results/s11_dirichlet_interior_shock
 python -m experiments.run_s11_dirichlet_clean_shell_dwr  # zeroed active residual, signed (3,1)->(5,2) audit
-python experiments/plot_fig7_physical_fields.py --npz results/s10_strengthening/fields_2d_fig7.npz --pdf-out paper/figures/fig7_physical_fields_2d.pdf
+python experiments/plot_fig7_physical_fields.py --npz results/frozen/fields_2d_fig7.npz --pdf-out paper/figures/fig7_physical_fields_2d.pdf
 ```
 
 ## License

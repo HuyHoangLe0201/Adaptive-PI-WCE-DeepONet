@@ -148,14 +148,28 @@ def make_fig7(npz_path: Path, pdf_out: Path, png_out: Path | None = None) -> Non
     print(f"Saved {pdf_out}" + (f" and {png_out}" if png_out else ""))
 
 
+def _resolve_npz_path(user_path: str) -> Path:
+    candidates = [
+        Path(user_path),
+        Path("results/frozen/fields_2d_fig7.npz"),
+        Path("results/s10_strengthening/results/s10_strengthening/fields_2d_fig7.npz"),
+        Path("results/s10_strengthening/fields_2d_fig7.npz"),
+    ]
+    for path in candidates:
+        if path.exists():
+            return path
+    searched = "\n  - ".join(str(p) for p in candidates)
+    raise FileNotFoundError(f"Could not locate fields_2d_fig7.npz. Searched:\n  - {searched}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Plot Fig. 7 2D physical-space diagnostics.")
-    parser.add_argument("--npz", type=str, default="results/s10_strengthening/fields_2d_fig7.npz")
+    parser.add_argument("--npz", type=str, default="results/frozen/fields_2d_fig7.npz")
     parser.add_argument("--pdf-out", type=str, default="paper/figures/fig7_physical_fields_2d.pdf")
     parser.add_argument("--png-out", type=str, default="")
     args = parser.parse_args()
     png_p = Path(args.png_out) if args.png_out else None
-    make_fig7(Path(args.npz), Path(args.pdf_out), png_p)
+    make_fig7(_resolve_npz_path(args.npz), Path(args.pdf_out), png_p)
 
 
 if __name__ == "__main__":

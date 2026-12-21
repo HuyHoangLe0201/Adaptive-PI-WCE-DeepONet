@@ -358,22 +358,53 @@ def make_fig5_ouu(s5: dict) -> None:
     plt.close(fig)
 
 
+def _load_result_json(frozen_name: str, *fallback_paths: str) -> dict:
+    """Load a canonical JSON artifact from results/frozen/, falling back to local run paths."""
+    candidates = [ROOT / "results" / "frozen" / frozen_name, *(ROOT / p for p in fallback_paths)]
+    for path in candidates:
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8"))
+    searched = "\n  - ".join(str(p) for p in candidates)
+    raise FileNotFoundError(f"Could not find {frozen_name}. Searched:\n  - {searched}")
+
+
 def main() -> None:
     _set_style()
     FIG_DIR.mkdir(parents=True, exist_ok=True)
-    m2 = json.loads(
-        (ROOT / "results" / "kaggle_m2_download" / "results" / "kaggle_m2" / "summary_milestone2_burgers.json").read_text(encoding="utf-8")
+    m2 = _load_result_json(
+        "summary_milestone2_burgers.json",
+        "results/kaggle_m2_download/results/kaggle_m2/summary_milestone2_burgers.json",
+        "results/milestone2/summary_milestone2_burgers.json",
     )
-    m3 = json.loads(
-        (ROOT / "results" / "kaggle_m3_download" / "project" / "results" / "kaggle_m3" / "summary_milestone3_adaptive_ouu.json").read_text(encoding="utf-8")
+    m3 = _load_result_json(
+        "summary_milestone3_adaptive_ouu.json",
+        "results/kaggle_m3_download/project/results/kaggle_m3/summary_milestone3_adaptive_ouu.json",
+        "results/milestone3/summary_milestone3_adaptive_ouu.json",
     )
-    m4 = json.loads(
-        (ROOT / "results" / "kaggle_m4_download" / "summary_milestone4_strengthening.json").read_text(encoding="utf-8")
+    m4 = _load_result_json(
+        "summary_milestone4_strengthening.json",
+        "results/kaggle_m4_download/summary_milestone4_strengthening.json",
+        "results/milestone4/summary_milestone4_strengthening.json",
     )
-    e12 = json.loads((ROOT / "results" / "gap_audit" / "e12_dwr_3way_decomposition.json").read_text(encoding="utf-8"))
-    s4 = json.loads((ROOT / "results" / "kaggle_s4_download" / "summary_s4_strengthening.json").read_text(encoding="utf-8"))
-    s5 = json.loads((ROOT / "results" / "kaggle_s5_download" / "results" / "s5_strengthening" / "summary_s5_strengthening.json").read_text(encoding="utf-8"))
-    s6 = json.loads((ROOT / "results" / "kaggle_s6_download" / "results" / "s6_strengthening" / "summary_s6_strengthening.json").read_text(encoding="utf-8"))
+    e12 = _load_result_json(
+        "e12_dwr_3way_decomposition.json",
+        "results/gap_audit/e12_dwr_3way_decomposition.json",
+    )
+    s4 = _load_result_json(
+        "summary_s4_strengthening.json",
+        "results/kaggle_s4_download/summary_s4_strengthening.json",
+        "results/s4/summary_s4_strengthening.json",
+    )
+    s5 = _load_result_json(
+        "summary_s5_strengthening.json",
+        "results/kaggle_s5_download/results/s5_strengthening/summary_s5_strengthening.json",
+        "results/s5/summary_s5_strengthening.json",
+    )
+    s6 = _load_result_json(
+        "summary_s6_strengthening.json",
+        "results/kaggle_s6_download/results/s6_strengthening/summary_s6_strengthening.json",
+        "results/s6_strengthening/summary_s6_strengthening.json",
+    )
 
     # Remove legacy overlapping figure filenames so paper/figures/ holds exactly fig1..fig5
     for old_name in (
