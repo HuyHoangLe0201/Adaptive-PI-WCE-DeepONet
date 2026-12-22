@@ -1,0 +1,14 @@
+{
+  "id": "hoangle0201/gap-1-1-s25-burgers-rba-fno-v3-gpu",
+  "title": "gap-1-1-s25-burgers-rba-fno-v3-gpu",
+  "code_file": "run_s25.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": ["hoangle0201/gap-1-1-adaptive-wce"],
+  "competition_sources": [],
+  "kernel_sources": []
+}

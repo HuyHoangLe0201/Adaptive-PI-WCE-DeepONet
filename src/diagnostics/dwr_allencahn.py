@@ -23,8 +23,8 @@ from src.wce.wick_hermite import WickTripleProduct
 
 def solve_classical_wce_allencahn(
     u0_batch: torch.Tensor,
-    eps: float,
-    sigma: float,
+    eps: float | torch.Tensor,
+    sigma: float | torch.Tensor,
     index_set: MultiIndexSet,
     triple_product: WickTripleProduct | None = None,
     kx: int = 3,
@@ -33,7 +33,7 @@ def solve_classical_wce_allencahn(
     t_max: float = 1.0,
     t_record: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    """Heun + spectral diffusion Classical WCE Allen-Cahn solver supporting P=1 and P>=2."""
+    """Heun + spectral diffusion Classical WCE Allen-Cahn solver supporting P=1, P>=2, and batched (eps, sigma)."""
     bs, n_x = u0_batch.shape
     device = u0_batch.device
     j_modes = index_set.num_indices
@@ -47,13 +47,30 @@ def solve_classical_wce_allencahn(
 
     freqs = torch.fft.rfftfreq(n_x, d=1.0 / n_x, device=device)
     omega = 2.0 * math.pi * freqs
-    exp_full = torch.exp(-(eps ** 2) * (omega ** 2) * dt)
+    if isinstance(eps, torch.Tensor):
+        if eps.numel() == 1:
+            eps_s = float(eps.item())
+            exp_full = torch.exp(-(eps_s ** 2) * (omega ** 2) * dt)
+        else:
+            eps_v = eps.to(device=device, dtype=u0_batch.dtype).view(bs, 1, 1)
+            exp_full = torch.exp(-(eps_v ** 2) * (omega.view(1, 1, -1) ** 2) * dt)
+    else:
+        exp_full = torch.exp(-(float(eps) ** 2) * (omega ** 2) * dt)
 
     tgt = index_set.coupling_target.to(device)
     src = index_set.coupling_source.to(device)
     mode = index_set.coupling_mode.to(device)
     weight = index_set.coupling_weight.to(device).view(1, -1, 1, 1)
-    psi_weighted = sigma * weight * psi_all[mode].unsqueeze(0)
+    if isinstance(sigma, torch.Tensor):
+        if sigma.numel() == 1:
+            psi_weighted = float(sigma.item()) * weight * psi_all[mode].unsqueeze(0)
+            sigma_v: torch.Tensor | None = None
+        else:
+            psi_weighted = weight * psi_all[mode].unsqueeze(0)
+            sigma_v = sigma.to(device=device, dtype=u0_batch.dtype).view(bs, 1, 1)
+    else:
+        psi_weighted = float(sigma) * weight * psi_all[mode].unsqueeze(0)
+        sigma_v = None
 
     def _cubic(u_s: torch.Tensor) -> torch.Tensor:
         if index_set.p <= 1:
@@ -81,12 +98,18 @@ def solve_classical_wce_allencahn(
     for step in range(n_steps):
         k1 = u - _cubic(u)
         if tgt.numel() > 0:
-            k1.index_add_(1, tgt, u[:, src] * psi_weighted[:, :, :, step])
+            inc1 = u[:, src] * psi_weighted[:, :, :, step]
+            if sigma_v is not None:
+                inc1 = inc1 * sigma_v
+            k1.index_add_(1, tgt, inc1)
 
         u_stage = torch.fft.irfft(torch.fft.rfft(u + dt * k1, dim=-1) * exp_full, n=n_x, dim=-1)
         k2 = u_stage - _cubic(u_stage)
         if tgt.numel() > 0:
-            k2.index_add_(1, tgt, u_stage[:, src] * psi_weighted[:, :, :, step + 1])
+            inc2 = u_stage[:, src] * psi_weighted[:, :, :, step + 1]
+            if sigma_v is not None:
+                inc2 = inc2 * sigma_v
+            k2.index_add_(1, tgt, inc2)
 
         u_det_diff = torch.fft.irfft(
             torch.fft.rfft(u + 0.5 * dt * k1, dim=-1) * exp_full, n=n_x, dim=-1
@@ -591,13 +614,24 @@ def estimate_3way_dwr_allencahn(
     ekt_dir = float(eta_kt.mean().item())
     ep_dir = float(eta_p.mean().item())
     ecorn_dir = float(eta_corner.mean().item())
+    fb_kt_m = float(fb["Kt"].mean().item())
+    fb_p_m = float(fb["P"].mean().item())
+    fb_corn_m = float(fb["corner"].mean().item())
     ekt_net = float((eta_kt + fb["Kt"]).mean().item())
     ep_net = float((eta_p + fb["P"]).mean().item())
     ecorn_net = float((eta_corner + fb["corner"]).mean().item())
     efb_tot = float(fb["shell"].mean().item())
-    etot_dir = eta_nn_m + ekt_dir + ep_dir + ecorn_dir
-    etot_net = eta_nn_m + ekt_dir + ep_dir + ecorn_dir + efb_tot
+    delta_k = 1.0e-12
+    kappa_kt = (abs(ekt_dir) + abs(fb_kt_m)) / (abs(ekt_net) + delta_k)
+    kappa_p = (abs(ep_dir) + abs(fb_p_m)) / (abs(ep_net) + delta_k)
+    kappa_corn = (abs(ecorn_dir) + abs(fb_corn_m)) / (abs(ecorn_net) + delta_k)
+    dir_sum = ekt_dir + ep_dir + ecorn_dir
+    kappa_shell = (abs(dir_sum) + abs(efb_tot)) / (abs(dir_sum + efb_tot) + delta_k)
+    etot_dir = eta_nn_m + dir_sum
+    etot_net = eta_nn_m + dir_sum + efb_tot
     etot_net_v2 = eta_nn_net_m + ekt_net + ep_net + ecorn_net
+    etot_net_joint = eta_nn_net_m + dir_sum + efb_tot
+    inter_shell_fb_gap = efb_tot - (fb_kt_m + fb_p_m + fb_corn_m)
 
     return {
         "eta_NN_adj": eta_nn_m,
@@ -610,13 +644,22 @@ def estimate_3way_dwr_allencahn(
         "eta_Kt_direct": ekt_dir,
         "eta_P_direct": ep_dir,
         "eta_corner_direct": ecorn_dir,
+        "eta_Kt_fb": fb_kt_m,
+        "eta_P_fb": fb_p_m,
+        "eta_corner_fb": fb_corn_m,
         "eta_Kt_net": ekt_net,
         "eta_P_net": ep_net,
         "eta_corner_net": ecorn_net,
         "eta_fb_total": efb_tot,
+        "kappa_Kt": kappa_kt,
+        "kappa_P": kappa_p,
+        "kappa_corner": kappa_corn,
+        "kappa_shell": kappa_shell,
+        "inter_shell_fb_gap": inter_shell_fb_gap,
         "eta_total_direct": etot_dir,
         "eta_total_net": etot_net,
         "eta_total_net_v2": etot_net_v2,
+        "eta_total_net_joint": etot_net_joint,
         "recommended_axis_v1": recommend_refinement_axis(eta_nn_m, ekt_net, ep_net),
         "recommended_axis": recommend_refinement_axis(eta_nn_net_m, ekt_net, ep_net),
     }
@@ -774,6 +817,7 @@ def run_algorithm1_loop(
         q_cur_val = float(compute_qois(u_cur, t_rec, loc_mask=loc_mask)[qname].mean().item())
         true_err = q_ref_val - q_cur_val
         eta_tot = float(dwr["eta_total_net_v2"])  # type: ignore[arg-type]
+        eta_tot_joint = float(dwr.get("eta_total_net_joint", eta_tot))  # type: ignore[arg-type]
         rec_axis = str(dwr["recommended_axis"])
 
         eta_nn_v = float(dwr["eta_NN_net"])  # type: ignore[arg-type]
@@ -789,10 +833,17 @@ def run_algorithm1_loop(
             "eta_Kt_net": eta_kt_v,
             "eta_P_net": eta_p_v,
             "eta_corner_net": eta_corner_v,
+            "kappa_Kt": float(dwr.get("kappa_Kt", float("nan"))),  # type: ignore[arg-type]
+            "kappa_P": float(dwr.get("kappa_P", float("nan"))),  # type: ignore[arg-type]
+            "kappa_corner": float(dwr.get("kappa_corner", float("nan"))),  # type: ignore[arg-type]
+            "kappa_shell": float(dwr.get("kappa_shell", float("nan"))),  # type: ignore[arg-type]
+            "rho_lin": float(dwr.get("rho_lin", float("nan"))),  # type: ignore[arg-type]
             "eta_abs_sum": eta_abs_sum,
             "eta_total_net_v2": eta_tot,
+            "eta_total_net_joint": eta_tot_joint,
             "true_err": true_err,
             "effectivity_tot": (eta_tot / true_err) if abs(true_err) > 1.0e-12 else None,
+            "effectivity_tot_joint": (eta_tot_joint / true_err) if abs(true_err) > 1.0e-12 else None,
             "recommended_axis": rec_axis,
         }
 
@@ -814,7 +865,9 @@ def run_algorithm1_loop(
 
         next_node: tuple[int, int] | None = None
         chosen_action = "boundary_reached"
-        for axis_name, _score in axis_scores:
+        for rank_idx, (axis_name, axis_score) in enumerate(axis_scores):
+            if rank_idx > 0 and axis_score <= 0.5 * tau_qoi:
+                break
             if axis_name == "Kt":
                 larger_kt = [k for k in kt_ladder if k > cur_kt and (k, cur_p) in states_by_node]
                 if larger_kt:
@@ -846,6 +899,11 @@ def run_algorithm1_loop(
                         next_node = node
                         break
                 chosen_action = "refine_NN_stop"
+                next_node = None
+                break
+            # Dominant axis is unavailable and alone exceeds tau_qoi: never fall through to a subordinate axis.
+            if rank_idx == 0 and axis_score > tau_qoi:
+                chosen_action = f"ladder_exhausted_{axis_name}"
                 next_node = None
                 break
 
@@ -1061,21 +1119,28 @@ def compute_goal_oriented_closure_indicator(
         d_diff_pt = 0.25 * (u2_3 ** 2).sum(dim=1).reshape(bs, n_t, n_x).permute(0, 2, 1)  # (B, Nx, Nt)
         d_diff_mean = float(d_diff_pt.mean().item())
 
-        # Cauchy-Schwarz bound integrand: ||z_act||_{L^2} * sqrt(D_{2,2}-D_{2,3}) * ||u_{(1)}||_{L^2}
-        # Constant C = 2 * sqrt(3) * sqrt(3) = 6 for cubic shell factor
-        # Bound uses exact per-slice L^2 norms (including order-1 + order-2)
+        # Rigorous spatial-L^infty + Prop. S1 hypercontractive bound:
+        # At each x, ||delta_C(x)||_{L^2(P)}^2 = ||delta_C_{(1)}||^2 + ||delta_C_{(2)}||^2
+        #   <= (3 * 3^{1/4})^2 * (||u_{(1)}(x)||^2 + ||u_{(2)}(x)||^2) * ||r_3(x)||^2
+        # Taking spatial L^2(D) via Holder (L^infty, L^2) yields the exact valid bound.
+        ord2_mask = orders == 2
         z_norm = z_act.pow(2).sum(dim=1).mean(dim=1).sqrt()  # (B, Nt)
         r3_norm = (4.0 * d_diff_pt).mean(dim=1).sqrt()  # (B, Nt)
-        u_ord1_norm = (
-            u_act[:, ord1_mask].pow(2).sum(dim=1).mean(dim=1).sqrt()
+        u_ord1_linf = (
+            u_act[:, ord1_mask].pow(2).sum(dim=1).sqrt().amax(dim=1)
             if ord1_mask.any()
             else torch.zeros_like(z_norm)
         )
-        # Strict spatial-chaos pointwise bound: ||delta_C||_L2 <= C_cb * ||r3|| * ||u||
-        # For exact C_{2,3}-C_{2,2} = Pi_2(u * r3), report exact L2 norm product too.
+        u_ord2_linf = (
+            u_act[:, ord2_mask].pow(2).sum(dim=1).sqrt().amax(dim=1)
+            if ord2_mask.any()
+            else torch.zeros_like(z_norm)
+        )
         dc_norm = delta_c.pow(2).sum(dim=1).mean(dim=1).sqrt()  # (B, Nt)
         exact_cs_per_sample = torch.trapezoid(z_norm * dc_norm, t_grid, dim=-1)
-        shell_cs_integrand = 6.0 * math.sqrt(3.0) * z_norm * r3_norm * u_ord1_norm
+        c_hyp = 3.0 * (3.0 ** 0.25)
+        u_st_linf = torch.sqrt(u_ord1_linf ** 2 + u_ord2_linf ** 2)
+        shell_cs_integrand = c_hyp * z_norm * r3_norm * u_st_linf
         shell_cs_per_sample = torch.trapezoid(shell_cs_integrand, t_grid, dim=-1)
 
         out: Dict[str, object] = {

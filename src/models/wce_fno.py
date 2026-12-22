@@ -75,6 +75,8 @@ class PIWCEFNO1D(nn.Module):
         t_pad: int = 4,
         domain_length: float = 1.0,
         exact_mass_conservation: bool = True,
+        decouple_mode0: bool = False,
+        width_mode0: int | None = None,
     ) -> None:
         super().__init__()
         self.num_modes_j = num_modes_j
@@ -85,16 +87,34 @@ class PIWCEFNO1D(nn.Module):
         self.t_pad = t_pad
         self.domain_length = domain_length
         self.exact_mass_conservation = exact_mass_conservation
+        self.decouple_mode0 = decouple_mode0
 
         # Input channels: [u0(x), theta_0, theta_1, sin(2pi x/L), cos(2pi x/L), t]
         in_ch = 6
-        self.lift = nn.Conv2d(in_ch, width, kernel_size=1)
+        if decouple_mode0:
+            w0 = width_mode0 if width_mode0 is not None else max(16, width // 4)
+            self.width_mode0 = w0
+            self.lift_0 = nn.Conv2d(in_ch, w0, kernel_size=1)
+            self.convs_0 = nn.ModuleList(
+                [SpectralConv2d(w0, w0, modes_x=modes_x, modes_t=modes_t) for _ in range(n_layers)]
+            )
+            self.ws_0 = nn.ModuleList([nn.Conv2d(w0, w0, kernel_size=1) for _ in range(n_layers)])
+            self.proj1_0 = nn.Conv2d(w0, w0 * 2, kernel_size=1)
+            self.proj2_0 = nn.Conv2d(w0 * 2, 1, kernel_size=1)
+            # Stochastic branch receives detached predicted mode-0 field as an extra conditioning channel.
+            self.lift = nn.Conv2d(in_ch + 1, width, kernel_size=1)
+            out_ch = max(1, num_modes_j - 1)
+        else:
+            self.width_mode0 = 0
+            self.lift = nn.Conv2d(in_ch, width, kernel_size=1)
+            out_ch = num_modes_j
+
         self.convs = nn.ModuleList(
             [SpectralConv2d(width, width, modes_x=modes_x, modes_t=modes_t) for _ in range(n_layers)]
         )
         self.ws = nn.ModuleList([nn.Conv2d(width, width, kernel_size=1) for _ in range(n_layers)])
         self.proj1 = nn.Conv2d(width, width * 2, kernel_size=1)
-        self.proj2 = nn.Conv2d(width * 2, num_modes_j, kernel_size=1)
+        self.proj2 = nn.Conv2d(width * 2, out_ch, kernel_size=1)
 
     def forward(
         self,
@@ -123,21 +143,45 @@ class PIWCEFNO1D(nn.Module):
         t_ch = t_grid.view(1, 1, nt).expand(bs, nx, nt)
 
         inp = torch.stack([u0_ch, th0, th1, sin_x, cos_x, t_ch], dim=1)  # (B, 6, Nx, Nt)
-        h = self.lift(inp)
-        if self.t_pad > 0:
-            h = F.pad(h, (0, self.t_pad, 0, 0), mode="replicate")
-        for conv, w in zip(self.convs, self.ws):
-            h = F.gelu(conv(h) + w(h))
-        if self.t_pad > 0:
-            h = h[..., :nt]
-        raw = self.proj2(F.gelu(self.proj1(h)))  # (B, J, Nx, Nt)
-
-        # Hard IC lifting and exact periodic mode-0 mass conservation
-        tilde_u0 = raw[:, 0]
-        if self.exact_mass_conservation:
-            tilde_u0 = tilde_u0 - tilde_u0.mean(dim=1, keepdim=True)
         t_v = t_grid.view(1, 1, nt)
-        u0_hat = ic_lift.unsqueeze(-1) + t_v * tilde_u0
+        if self.decouple_mode0:
+            h0 = self.lift_0(inp)
+            if self.t_pad > 0:
+                h0 = F.pad(h0, (0, self.t_pad, 0, 0), mode="replicate")
+            for conv0, w0 in zip(self.convs_0, self.ws_0):
+                h0 = F.gelu(conv0(h0) + w0(h0))
+            if self.t_pad > 0:
+                h0 = h0[..., :nt]
+            tilde_u0 = self.proj2_0(F.gelu(self.proj1_0(h0)))[:, 0]
+            if self.exact_mass_conservation:
+                tilde_u0 = tilde_u0 - tilde_u0.mean(dim=1, keepdim=True)
+            u0_hat = ic_lift.unsqueeze(-1) + t_v * tilde_u0
+
+            inp_s = torch.cat([inp, u0_hat.detach().unsqueeze(1)], dim=1)
+            h = self.lift(inp_s)
+            if self.t_pad > 0:
+                h = F.pad(h, (0, self.t_pad, 0, 0), mode="replicate")
+            for conv, w in zip(self.convs, self.ws):
+                h = F.gelu(conv(h) + w(h))
+            if self.t_pad > 0:
+                h = h[..., :nt]
+            raw_stoch = self.proj2(F.gelu(self.proj1(h)))  # (B, J-1, Nx, Nt)
+            raw = torch.cat([tilde_u0.unsqueeze(1), raw_stoch], dim=1)
+        else:
+            h = self.lift(inp)
+            if self.t_pad > 0:
+                h = F.pad(h, (0, self.t_pad, 0, 0), mode="replicate")
+            for conv, w in zip(self.convs, self.ws):
+                h = F.gelu(conv(h) + w(h))
+            if self.t_pad > 0:
+                h = h[..., :nt]
+            raw = self.proj2(F.gelu(self.proj1(h)))  # (B, J, Nx, Nt)
+
+            # Hard IC lifting and exact periodic mode-0 mass conservation
+            tilde_u0 = raw[:, 0]
+            if self.exact_mass_conservation:
+                tilde_u0 = tilde_u0 - tilde_u0.mean(dim=1, keepdim=True)
+            u0_hat = ic_lift.unsqueeze(-1) + t_v * tilde_u0
 
         sig_v = noise_amp.view(bs, 1, 1, 1)
         t_v4 = t_grid.view(1, 1, 1, nt)

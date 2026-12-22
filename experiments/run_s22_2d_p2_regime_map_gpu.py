@@ -4,8 +4,8 @@ Closes remaining single-seed & P=1-only scope gaps flagged in v31:
   - Part S22-A: 3-seed {42,43,44} Allen-Cahn (5,2) OOD IC generalization (K_IC_3, K_IC_4,
     Gaussian_Bump) + clean 3-seed 2000-ep Burgers DWR verification (syncing Table 6B & Fig 3b!).
   - Part S22-B: 3-seed 2D Periodic Stochastic Burgers at ORDER P=2 (Kx=2, Kt=2, P=2, J=15,
-    temporal-outer ordering) comparing Uniform, Signed Comp, and Signed Comp + Energy,
-    with 3-way DWR audit and 2000-MC truth across 4 test profiles!
+    temporal-outer ordering) comparing Uniform, Signed Comp, and Signed Comp + Energy
+    against 2000-MC truth across 4 test profiles!
 """
 
 from __future__ import annotations

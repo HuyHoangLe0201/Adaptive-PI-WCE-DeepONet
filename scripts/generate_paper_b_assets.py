@@ -1,4 +1,4 @@
-"""Generate verified vector PDF figures (Figs. 2-5) for Paper B from frozen v32 JSON results.
+"""Generate verified vector PDF figures (Figs. 2-5) for Paper B from frozen v33 JSON results.
 
 Figure 1 (`fig1_method_schematic.pdf`) is generated separately by `scripts/generate_method_schematic.py`.
 All text uses serif fonts matching Figs. 1, 6, and 7, with minimum rendered size >= 6.5 pt at cas-sc textwidth.
@@ -52,7 +52,7 @@ def _set_style() -> None:
     )
 
 
-def make_fig2_burgers(m2: dict, s20: dict) -> None:
+def make_fig2_burgers(m2: dict, s20: dict, s25: dict) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(10.2, 4.05))
 
     # Panel A: Milestone 2 (2000 ep, weight_mode0=True)
@@ -89,21 +89,22 @@ def make_fig2_burgers(m2: dict, s20: dict) -> None:
     h2, l2 = ax2.get_legend_handles_labels()
     ax.legend(h1 + h2, l1 + l2, loc="upper right", ncol=2, frameon=True, framealpha=0.92, fontsize=8.4)
 
-    # Panel B: S20 unified single-session 2000-ep Panel B (ALL 7 schemes, mode-0 unweighted)
+    # Panel B: S20 unified single-session 2000-ep Panel B + S25 visit-matched RBA (mode-0 unweighted)
     ax = axes[1]
     don = s20["part_s20a_deeponet"]
+    don25 = s25["part_s25a_deeponet"]
     schemes_b = [
-        "uniform", "rba_fair", "rad_resample", "sapinn",
-        "unsigned_grad", "signed_comp", "signed_comp_energy",
+        ("uniform", don), ("rba_visit_matched", don25), ("rad_resample", don), ("sapinn", don),
+        ("unsigned_grad", don), ("signed_comp", don), ("signed_comp_energy", don),
     ]
-    labels_b = ["Unif.", "RBA\n(fair)", "RAD\n(res.)", "SA-\nPINN", "Uns.\nGrad", "Signed\nComp", "Signed\n+ Eng"]
+    labels_b = ["Unif.", "RBA\n(vm.)", "RAD\n(res.)", "SA-\nPINN", "Uns.\nGrad", "Signed\nComp", "Signed\n+ Eng"]
     xb = np.arange(len(schemes_b))
     wb = 0.36
 
-    evb_id = [don[s]["regimes"]["ID_nu0.04_sig0.15"]["summary"]["e_var"]["mean"] for s in schemes_b]
-    evb_id_s = [don[s]["regimes"]["ID_nu0.04_sig0.15"]["summary"]["e_var"]["std"] for s in schemes_b]
-    evb_ood = [don[s]["regimes"]["OOD_nu0.02_sig0.20"]["summary"]["e_var"]["mean"] for s in schemes_b]
-    evb_ood_s = [don[s]["regimes"]["OOD_nu0.02_sig0.20"]["summary"]["e_var"]["std"] for s in schemes_b]
+    evb_id = [src[s]["regimes"]["ID_nu0.04_sig0.15"]["summary"]["e_var"]["mean"] for s, src in schemes_b]
+    evb_id_s = [src[s]["regimes"]["ID_nu0.04_sig0.15"]["summary"]["e_var"]["std"] for s, src in schemes_b]
+    evb_ood = [src[s]["regimes"]["OOD_nu0.02_sig0.20"]["summary"]["e_var"]["mean"] for s, src in schemes_b]
+    evb_ood_s = [src[s]["regimes"]["OOD_nu0.02_sig0.20"]["summary"]["e_var"]["std"] for s, src in schemes_b]
 
     b1 = ax.bar(xb - wb / 2, evb_id, wb, yerr=evb_id_s, capsize=2.5, color=OKABE_BLUE, label=r"Int ($\nu=0.04, \sigma=0.15$)")
     b2 = ax.bar(xb + wb / 2, evb_ood, wb, yerr=evb_ood_s, capsize=2.5, color=OKABE_VERM, label=r"Bnd ($\nu=0.02, \sigma=0.20$)")
@@ -277,8 +278,8 @@ def make_fig4_allencahn(m3: dict, s13: dict, s16: dict) -> None:
     plt.close(fig)
 
 
-def make_fig5_ouu(s19: dict) -> None:
-    """BOTH panels generated solely from unified 3-seed S19 (zero s5/s18 splicing!)."""
+def make_fig5_ouu(s23: dict) -> None:
+    """BOTH panels generated solely from unified 3-seed S23 (batched Joint 8D + certified OUU)."""
     fig, axes = plt.subplots(1, 2, figsize=(10.2, 4.1))
 
     # Panel A: Suboptimality frontier across d_a=3, d_a=6, and joint 8D (mean bars + max markers)
@@ -286,12 +287,12 @@ def make_fig5_ouu(s19: dict) -> None:
     camps = [("part_d3", "$d_a=3$\n(60 q)"), ("part_d6", "$d_a=6$\n(20 q)"), ("part_joint_8d", "Joint 8D\n(24 q)")]
     xc = np.arange(len(camps))
     w = 0.25
-    m_p1 = [s19[c]["methods"]["pi_wce_p1"]["summary"]["subopt_mean"]["mean"] * 1e3 for c, _ in camps]
-    m_p2 = [s19[c]["methods"]["pi_wce_p2"]["summary"]["subopt_mean"]["mean"] * 1e3 for c, _ in camps]
-    m_sup256 = [s19[c]["methods"]["supervised_fair_N256"]["summary"]["subopt_mean"]["mean"] * 1e3 for c, _ in camps]
+    m_p1 = [s23[c]["methods"]["pi_wce_p1"]["summary"]["subopt_mean"]["mean"] * 1e3 for c, _ in camps]
+    m_p2 = [s23[c]["methods"]["pi_wce_p2"]["summary"]["subopt_mean"]["mean"] * 1e3 for c, _ in camps]
+    m_sup256 = [s23[c]["methods"]["supervised_fair_N256"]["summary"]["subopt_mean"]["mean"] * 1e3 for c, _ in camps]
 
-    b1 = ax.bar(xc - w, m_p1, w, color=OKABE_ORANGE, edgecolor="black", lw=0.4, label=r"PI-WCE $(5,1)$ (38 s off.)")
-    b2 = ax.bar(xc, m_p2, w, color=OKABE_BLUE, edgecolor="black", lw=0.4, label=r"PI-WCE $(5,2)$ (240 s off.)")
+    b1 = ax.bar(xc - w, m_p1, w, color=OKABE_ORANGE, edgecolor="black", lw=0.4, label=r"PI-WCE $(5,1)$ (33 s off.)")
+    b2 = ax.bar(xc, m_p2, w, color=OKABE_BLUE, edgecolor="black", lw=0.4, label=r"PI-WCE $(5,2)$ (232 s off.)")
     b3 = ax.bar(xc + w, m_sup256, w, color=OKABE_GREEN, edgecolor="black", lw=0.4, label=r"Fair Sup. $N=256$ (Sobol)")
     for bars in (b1, b2, b3):
         for bar in bars:
@@ -301,13 +302,13 @@ def make_fig5_ouu(s19: dict) -> None:
     ax.set_xticks(xc)
     ax.set_xticklabels([lbl for _, lbl in camps], fontsize=9.4)
     ax.set_ylabel(r"Mean suboptimality gap ($\times 10^{-3}$)")
-    ax.set_ylim(0.0, 5.4)
-    ax.set_title("(a) 3-seed OUU suboptimality (S19, 0-label vs. Sobol)")
+    ax.set_ylim(0.0, 5.2)
+    ax.set_title("(a) 3-seed OUU suboptimality (S23, 0-label vs. Sobol)")
     ax.legend(loc="upper left", fontsize=8.3, frameon=True, framealpha=0.92)
 
-    # Panel B: Unified S19 d_a=3 (60q) end-to-end wall-clock break-even incl. hand-coded Adj-WCE
+    # Panel B: Unified S23 d_a=3 (60q) end-to-end wall-clock break-even incl. hand-coded Adj-WCE
     ax = axes[1]
-    d3 = s19["part_d3"]
+    d3 = s23["part_d3"]
     m = d3["methods"]
     sup256 = m["supervised_fair_N256"]["summary"]
     p2 = m["pi_wce_p2"]["summary"]
@@ -370,13 +371,14 @@ def main() -> None:
     e12 = _load_result_json("e12_dwr_3way_decomposition.json", "results/gap_audit/e12_dwr_3way_decomposition.json")
     s13 = _load_result_json("summary_s13_multiseed_ouu_dwr.json")
     s16 = _load_result_json("summary_s16_multiseed_dwr_alg1.json")
-    s19 = _load_result_json("summary_s19_ouu_fairness_v2.json")
+    s23 = _load_result_json("summary_s23_ouu_certified_v3.json")
     s20 = _load_result_json("summary_s20_burgers_unified_fno.json")
+    s25 = _load_result_json("summary_s25_burgers_rba_fno_v3.json")
 
-    make_fig2_burgers(m2, s20)
+    make_fig2_burgers(m2, s20, s25)
     make_fig3_dwr(e12, s16)
     make_fig4_allencahn(m3, s13, s16)
-    make_fig5_ouu(s19)
+    make_fig5_ouu(s23)
     for f in sorted(FIG_DIR.glob("*.pdf")):
         print(f"{f.name}: {f.stat().st_size} bytes")
 
