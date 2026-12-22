@@ -390,3 +390,43 @@ def compute_burgers_wce_energy_loss(
         "residual": residual.detach(),
         "res_sq_agg": res_sq_agg.detach(),
     }
+
+
+def init_sapinn_weights(
+    num_modes: int,
+    n_x: int,
+    n_t: int,
+    device: torch.device,
+    dtype: torch.dtype = torch.float32,
+) -> torch.nn.Parameter:
+    """Initialize learnable raw SA-PINN weights (McClenny & Braga-Neto, JCP 2023)."""
+    return torch.nn.Parameter(torch.zeros((1, num_modes, n_x, n_t), device=device, dtype=dtype))
+
+
+def compute_sapinn_positive_weights(
+    raw_weights: torch.nn.Parameter,
+    max_ratio: float = 10.0,
+    eps: float = 1.0e-8,
+) -> torch.Tensor:
+    """Map raw SA-PINN parameters to smooth positive unit-mean weights.
+
+    Uses softplus activation clipped via bounded range so gradient-ascent updates
+    remain numerically stable and apples-to-apples in effective learning-rate scale
+    against Uniform, RBA, RAD, and Signed Compressive weighting.
+    """
+    pos = torch.nn.functional.softplus(raw_weights).clamp(min=1.0 / max_ratio, max=max_ratio)
+    mean_v = pos.detach().mean().clamp_min(eps)
+    return pos / mean_v
+
+
+def sapinn_ascent_step(
+    raw_weights: torch.nn.Parameter,
+    lr_sa: float = 5.0e-2,
+    raw_clip: float = 3.0,
+) -> None:
+    """Perform projected gradient ascent step on learnable SA-PINN residual weights."""
+    with torch.no_grad():
+        if raw_weights.grad is not None:
+            raw_weights.add_(lr_sa * raw_weights.grad)
+            raw_weights.clamp_(-raw_clip, raw_clip)
+            raw_weights.grad.zero_()

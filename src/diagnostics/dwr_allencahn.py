@@ -866,3 +866,230 @@ def run_algorithm1_loop(
         "q_ref": q_ref_val,
         "trace": trace,
     }
+
+
+def solve_adjoint_risk_grad_allencahn(
+    u0_vec: torch.Tensor,
+    d_u0_da: torch.Tensor,
+    u_tar: torch.Tensor,
+    a_vec: torch.Tensor,
+    eps: float,
+    sigma: float,
+    beta: float,
+    reg_lam: float,
+    idx_act: MultiIndexSet,
+    triple_act: WickTripleProduct,
+    kx: int = 3,
+    kt: int = 5,
+    dt: float = 4.0e-3,
+    t_max: float = 1.0,
+    eps_sd: float = 1.0e-12,
+) -> tuple[float, torch.Tensor]:
+    """Exact discrete backward adjoint for Allen-Cahn WCE risk-averse OUU objective.
+
+    Computes (risk_val, grad_a) for
+        R(u_T, a) = E[Q_1] + beta * sqrt(Var[Q_2] + eps_sd) + reg_lam * ||a||_2^2
+    under torch.no_grad() by matching the exact forward Heun + spectral diffusion
+    stepping of solve_classical_wce_allencahn (no autograd tape, no time-interp bias).
+
+    Args:
+        u0_vec: Initial mean field (Nx,) or (1, Nx).
+        d_u0_da: Jacobian du_0 / da of shape (d_a, Nx).
+        u_tar: Target mean field (Nx,).
+        a_vec: Current design vector (d_a,).
+    """
+    with torch.no_grad():
+        if u0_vec.ndim == 1:
+            u0 = u0_vec.unsqueeze(0)
+        else:
+            u0 = u0_vec
+        bs, n_x = u0.shape
+        if bs != 1:
+            raise ValueError(f"Expected single design evaluation (B=1), got B={bs}.")
+        device = u0.device
+        dtype = u0.dtype
+        j_modes = idx_act.num_indices
+        n_steps = int(round(t_max / dt))
+
+        x_grid = torch.linspace(0.0, 1.0, n_x + 1, device=device, dtype=dtype)[:-1]
+        t_all = torch.linspace(0.0, t_max, n_steps + 1, device=device, dtype=dtype)
+        psi_all = eval_spacetime_basis(x_grid, t_all, kx, kt, t_max=t_max).to(dtype=dtype)
+
+        freqs = torch.fft.rfftfreq(n_x, d=1.0 / n_x, device=device, dtype=dtype)
+        omega = 2.0 * math.pi * freqs
+        exp_full = torch.exp(-(eps ** 2) * (omega ** 2) * dt)
+
+        tgt = idx_act.coupling_target.to(device)
+        src = idx_act.coupling_source.to(device)
+        mode = idx_act.coupling_mode.to(device)
+        weight = idx_act.coupling_weight.to(device, dtype=dtype).view(1, -1, 1, 1)
+        has_coup = tgt.numel() > 0
+        if has_coup:
+            psi_w = sigma * weight * psi_all[mode].unsqueeze(0)  # (1, E, Nx, n_steps+1)
+        else:
+            psi_w = None
+
+        use_p2 = idx_act.p >= 2
+
+        def _cubic_and_sq(u_s: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor | None]:
+            if not use_p2:
+                u0_m = u_s[:, :1]
+                u1_m = u_s[:, 1:]
+                c0 = u0_m ** 3 + 3.0 * u0_m * (u1_m ** 2).sum(dim=1, keepdim=True)
+                c1 = 3.0 * (u0_m ** 2) * u1_m
+                return (torch.cat([c0, c1], dim=1) if j_modes > 1 else c0), None
+            u2 = fast_wick_triple_product(u_s, u_s, triple_act)
+            c = fast_wick_triple_product(u_s, u2, triple_act)
+            return c, u2
+
+        def _jvp_rhs_t(
+            v_s: torch.Tensor, v2_s: torch.Tensor | None, bar_k: torch.Tensor, st_idx: int
+        ) -> torch.Tensor:
+            if not use_p2:
+                out = bar_k - _allencahn_p1_jvp(v_s, bar_k)
+            else:
+                assert v2_s is not None
+                term1 = fast_wick_triple_product(v2_s, bar_k, triple_act)
+                vw = fast_wick_triple_product(v_s, bar_k, triple_act)
+                term2 = 2.0 * fast_wick_triple_product(v_s, vw, triple_act)
+                out = bar_k - term1 - term2
+            if has_coup and psi_w is not None:
+                out.index_add_(1, src, bar_k[:, tgt] * psi_w[:, :, :, st_idx])
+            return out
+
+        def _diffuse(v_s: torch.Tensor) -> torch.Tensor:
+            return torch.fft.irfft(torch.fft.rfft(v_s, dim=-1) * exp_full, n=n_x, dim=-1)
+
+        # Forward pass caching exact states u_n and u_stage_n (and u2 caches for P>=2)
+        u_hist = torch.empty((n_steps, bs, j_modes, n_x), device=device, dtype=dtype)
+        us_hist = torch.empty((n_steps, bs, j_modes, n_x), device=device, dtype=dtype)
+        u2_hist = torch.empty((n_steps, bs, j_modes, n_x), device=device, dtype=dtype) if use_p2 else None
+        u2s_hist = torch.empty((n_steps, bs, j_modes, n_x), device=device, dtype=dtype) if use_p2 else None
+
+        u = torch.zeros((bs, j_modes, n_x), device=device, dtype=dtype)
+        u[:, 0, :] = u0
+        for step in range(n_steps):
+            u_hist[step] = u
+            c1, u2_1 = _cubic_and_sq(u)
+            if use_p2 and u2_hist is not None and u2_1 is not None:
+                u2_hist[step] = u2_1
+            k1 = u - c1
+            if has_coup and psi_w is not None:
+                k1.index_add_(1, tgt, u[:, src] * psi_w[:, :, :, step])
+
+            u_stage = _diffuse(u + dt * k1)
+            us_hist[step] = u_stage
+            c2, u2_2 = _cubic_and_sq(u_stage)
+            if use_p2 and u2s_hist is not None and u2_2 is not None:
+                u2s_hist[step] = u2_2
+            k2 = u_stage - c2
+            if has_coup and psi_w is not None:
+                k2.index_add_(1, tgt, u_stage[:, src] * psi_w[:, :, :, step + 1])
+
+            u = _diffuse(u + 0.5 * dt * k1) + 0.5 * dt * k2
+
+        # Exact risk objective and terminal adjoint z_T = dR / du_T
+        u_T = u[0]  # (J, Nx)
+        e_q1 = ((u_T[0] - u_tar) ** 2).mean() + (u_T[1:] ** 2).sum(dim=0).mean()
+        y_m = fast_wick_triple_product(u, u, triple_act)[0].mean(dim=-1)  # (J,)
+        var_q2 = y_m[1:].pow(2).sum()
+        sd_val = torch.sqrt(var_q2 + eps_sd)
+        a_d = a_vec.to(device=device, dtype=dtype)
+        risk_val = float((e_q1 + beta * sd_val + reg_lam * (a_d ** 2).sum()).item())
+
+        z = torch.zeros_like(u)
+        z[0, 0] = (2.0 / n_x) * (u_T[0] - u_tar)
+        z[0, 1:] = (2.0 / n_x) * u_T[1:]
+        if beta != 0.0 and j_modes > 1:
+            g_sd = beta / sd_val
+            dy = torch.zeros_like(u)
+            dy[0, 1:] = ((g_sd / n_x) * y_m[1:]).unsqueeze(-1)
+            z = z + 2.0 * fast_wick_triple_product(u, dy, triple_act)
+
+        # Exact reverse-mode adjoint loop over Heun + spectral diffusion steps
+        for step in range(n_steps - 1, -1, -1):
+            bar_k2 = 0.5 * dt * z
+            bar_u_det = _diffuse(z)
+            v2_s = u2s_hist[step] if (use_p2 and u2s_hist is not None) else None
+            bar_u_stage = _jvp_rhs_t(us_hist[step], v2_s, bar_k2, step + 1)
+            bar_a = _diffuse(bar_u_stage)
+            bar_k1 = 0.5 * dt * bar_u_det + dt * bar_a
+            v2_0 = u2_hist[step] if (use_p2 and u2_hist is not None) else None
+            z = bar_u_det + bar_a + _jvp_rhs_t(u_hist[step], v2_0, bar_k1, step)
+
+        grad_u0 = z[0, 0]  # (Nx,)
+        grad_a = (d_u0_da.to(device=device, dtype=dtype) @ grad_u0) + 2.0 * reg_lam * a_d
+        return risk_val, grad_a
+
+
+def compute_goal_oriented_closure_indicator(
+    u_act: torch.Tensor,
+    z_act: torch.Tensor,
+    enriched_cubic: object,
+    t_grid: torch.Tensor,
+    eta_nn2: float | None = None,
+    chunk_size: int = 2048,
+) -> Dict[str, object]:
+    """Unit-consistent goal-oriented algebraic closure indicator for C_{2,2} -> C_{2,3}.
+
+    Computes
+        eta_cl^{(2,3)} = - integral_0^T < C_{2,3}(u) - C_{2,2}(u), z_act >_{L^2(D)} dt
+    and its Cauchy-Schwarz upper bound based on D_{2,2} - D_{2,3} = 0.25 ||r_3||^2.
+    Note: uses sign convention of Allen-Cahn residual u_t - eps^2 u_xx - u + C(u) - f = 0.
+    """
+    with torch.no_grad():
+        bs, j_modes, n_x, n_t = u_act.shape
+        device = u_act.device
+        orders = enriched_cubic.index_set.orders.to(device)
+        ord1_mask = orders == 1
+
+        u_flat = u_act.permute(0, 3, 1, 2).reshape(bs * n_t, j_modes, n_x)
+        u2_3 = enriched_cubic._eval_tail_u2(
+            u_flat, enriched_cubic.sq3, enriched_cubic.n_tail3, chunk_size=chunk_size
+        )
+        delta_c_flat = enriched_cubic._contract_tail(
+            u_flat, u2_3, enriched_cubic.cb3, chunk_size=chunk_size
+        )
+        delta_c = delta_c_flat.reshape(bs, n_t, j_modes, n_x).permute(0, 2, 3, 1)
+
+        # Space-time inner product - integral_0^T <delta_C, z_act>_{L^2(D)} dt
+        integrand = -(delta_c * z_act).sum(dim=1).mean(dim=1)  # (B, Nt)
+        eta_per_sample = torch.trapezoid(integrand, t_grid, dim=-1)  # (B,)
+        eta_cl = float(eta_per_sample.mean().item())
+
+        # D_{2,2} - D_{2,3} = 0.25 ||u^2_{|b|=3}||^2_L2(P)
+        d_diff_pt = 0.25 * (u2_3 ** 2).sum(dim=1).reshape(bs, n_t, n_x).permute(0, 2, 1)  # (B, Nx, Nt)
+        d_diff_mean = float(d_diff_pt.mean().item())
+
+        # Cauchy-Schwarz bound integrand: ||z_act||_{L^2} * sqrt(D_{2,2}-D_{2,3}) * ||u_{(1)}||_{L^2}
+        # Constant C = 2 * sqrt(3) * sqrt(3) = 6 for cubic shell factor
+        # Bound uses exact per-slice L^2 norms (including order-1 + order-2)
+        z_norm = z_act.pow(2).sum(dim=1).mean(dim=1).sqrt()  # (B, Nt)
+        r3_norm = (4.0 * d_diff_pt).mean(dim=1).sqrt()  # (B, Nt)
+        u_ord1_norm = (
+            u_act[:, ord1_mask].pow(2).sum(dim=1).mean(dim=1).sqrt()
+            if ord1_mask.any()
+            else torch.zeros_like(z_norm)
+        )
+        # Strict spatial-chaos pointwise bound: ||delta_C||_L2 <= C_cb * ||r3|| * ||u||
+        # For exact C_{2,3}-C_{2,2} = Pi_2(u * r3), report exact L2 norm product too.
+        dc_norm = delta_c.pow(2).sum(dim=1).mean(dim=1).sqrt()  # (B, Nt)
+        exact_cs_per_sample = torch.trapezoid(z_norm * dc_norm, t_grid, dim=-1)
+        shell_cs_integrand = 6.0 * math.sqrt(3.0) * z_norm * r3_norm * u_ord1_norm
+        shell_cs_per_sample = torch.trapezoid(shell_cs_integrand, t_grid, dim=-1)
+
+        out: Dict[str, object] = {
+            "eta_cl": eta_cl,
+            "eta_cl_abs": float(eta_per_sample.abs().mean().item()),
+            "eta_cl_per_sample": [float(v) for v in eta_per_sample.tolist()],
+            "d22_minus_d23_mean": d_diff_mean,
+            "exact_cs_bound": float(exact_cs_per_sample.mean().item()),
+            "shell_cs_bound": float(shell_cs_per_sample.mean().item()),
+            "delta_c_l2_mean": float(dc_norm.mean().item()),
+        }
+        if eta_nn2 is not None:
+            out["crossover_ratio"] = abs(eta_cl) / max(abs(float(eta_nn2)), 1.0e-12)
+            out["crossover_ratio_abs"] = float(eta_per_sample.abs().mean().item()) / max(
+                abs(float(eta_nn2)), 1.0e-12
+            )
+        return out

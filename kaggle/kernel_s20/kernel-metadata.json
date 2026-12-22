@@ -1,0 +1,14 @@
+{
+  "id": "hoangle0201/gap-1-1-s20-burgers-unified-fno-gpu",
+  "title": "gap-1-1-s20-burgers-unified-fno-gpu",
+  "code_file": "run_s20.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": ["hoangle0201/gap-1-1-adaptive-wce"],
+  "competition_sources": [],
+  "kernel_sources": []
+}

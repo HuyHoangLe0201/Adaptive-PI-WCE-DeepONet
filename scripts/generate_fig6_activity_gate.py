@@ -154,12 +154,13 @@ def make_fig6(out_pdf: Path, out_png: Path | None = None) -> None:
         for b, v in zip(bars, vals):
             ax2.text(
                 b.get_x() + b.get_width() / 2.0,
-                v + 0.005,
-                f"{v:.3f}".lstrip("0"),
+                v + 0.006,
+                f"{v:.2f}".lstrip("0"),
                 ha="center",
                 va="bottom",
-                fontsize=5.3,
+                fontsize=7.6,
                 color="#222222",
+                rotation=90,
             )
 
     ax2.set_xticks(x)

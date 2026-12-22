@@ -1,0 +1,878 @@
+{
+  "experiment": "S21 3-Seed Convergent Live Alg-1 + Parametric Operator Closure Crossover (v32)",
+  "device": "cuda",
+  "smoke": false,
+  "part_s21a_live_alg1_3seed": {
+    "tau_qoi": 0.0008,
+    "uniform_72_J": 253,
+    "uniform_72_wall_s": 560.528336645,
+    "Q_T": {
+      "converged_count": 3,
+      "cumulative_wall_s": {
+        "mean": 132.3879993686669,
+        "std": 0.8837764657844945
+      },
+      "final_abs_true_err": {
+        "mean": 0.0006110394994417826,
+        "std": 5.2413758116819594e-05
+      },
+      "per_seed": [
+        {
+          "seed": 42.0,
+          "converged": true,
+          "final_node": [
+            3,
+            2
+          ],
+          "steps_taken": 2,
+          "n_ft_rounds": 0,
+          "loop_wall_s": 5.547427301000198,
+          "cumulative_wall_s": 133.4082443210002,
+          "uniform_72_wall_s": 560.528336645,
+          "final_true_err": -0.0006515979766845703,
+          "trajectory": {
+            "qname": "Q_T",
+            "tau_qoi": 0.0008,
+            "start_node": [
+              3,
+              1
+            ],
+            "final_node": [
+              3,
+              2
+            ],
+            "converged": true,
+            "steps_taken": 2,
+            "q_ref": 0.04254700988531113,
+            "trace": [
+              {
+                "step": 0,
+                "node": [
+                  3,
+                  1
+                ],
+                "eta_NN_net": 0.00019865854119416326,
+                "eta_Kt_net": 0.00017010135343298316,
+                "eta_P_net": -0.004059799946844578,
+                "eta_corner_net": 7.578465010738e-05,
+                "eta_abs_sum": 0.004504344491579104,
+                "eta_total_net_v2": -0.0036152554021100514,
+                "true_err": -0.003487173467874527,
+                "effectivity_tot": 1.0367294415994717,
+                "recommended_axis": "P",
+                "action": "refine_P_to_2"
+              },
+              {
+                "step": 1,
+                "node": [
+                  3,
+                  2
+                ],
+                "eta_NN_net": -0.0005925975856371224,
+                "eta_Kt_net": -0.00010927349649136886,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.0007018710821284913,
+                "eta_total_net_v2": -0.0007018710821284913,
+                "true_err": -0.0006515979766845703,
+                "effectivity_tot": 1.0771535628451736,
+                "recommended_axis": "NN",
+                "action": "STOP"
+              }
+            ]
+          },
+          "fine_tune_logs": []
+        },
+        {
+          "seed": 43.0,
+          "converged": true,
+          "final_node": [
+            3,
+            2
+          ],
+          "steps_taken": 2,
+          "n_ft_rounds": 0,
+          "loop_wall_s": 5.2955603899999915,
+          "cumulative_wall_s": 131.8975242690001,
+          "uniform_72_wall_s": 560.528336645,
+          "final_true_err": -0.0006296634674072266,
+          "trajectory": {
+            "qname": "Q_T",
+            "tau_qoi": 0.0008,
+            "start_node": [
+              3,
+              1
+            ],
+            "final_node": [
+              3,
+              2
+            ],
+            "converged": true,
+            "steps_taken": 2,
+            "q_ref": 0.04254700988531113,
+            "trace": [
+              {
+                "step": 0,
+                "node": [
+                  3,
+                  1
+                ],
+                "eta_NN_net": 0.0002645185450091958,
+                "eta_Kt_net": 0.00017011171439662576,
+                "eta_P_net": -0.0040434664115309715,
+                "eta_corner_net": 7.572917820652947e-05,
+                "eta_abs_sum": 0.0045538258491433226,
+                "eta_total_net_v2": -0.0035331069739186205,
+                "true_err": -0.0034209564328193665,
+                "effectivity_tot": 1.0327833877167578,
+                "recommended_axis": "P",
+                "action": "refine_P_to_2"
+              },
+              {
+                "step": 1,
+                "node": [
+                  3,
+                  2
+                ],
+                "eta_NN_net": -0.00057099579134956,
+                "eta_Kt_net": -0.00010959558130707592,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.0006805913726566359,
+                "eta_total_net_v2": -0.0006805913726566359,
+                "true_err": -0.0006296634674072266,
+                "effectivity_tot": 1.0808811498293143,
+                "recommended_axis": "NN",
+                "action": "STOP"
+              }
+            ]
+          },
+          "fine_tune_logs": []
+        },
+        {
+          "seed": 44.0,
+          "converged": true,
+          "final_node": [
+            3,
+            2
+          ],
+          "steps_taken": 2,
+          "n_ft_rounds": 0,
+          "loop_wall_s": 5.299656331000278,
+          "cumulative_wall_s": 131.8582295160004,
+          "uniform_72_wall_s": 560.528336645,
+          "final_true_err": -0.000551857054233551,
+          "trajectory": {
+            "qname": "Q_T",
+            "tau_qoi": 0.0008,
+            "start_node": [
+              3,
+              1
+            ],
+            "final_node": [
+              3,
+              2
+            ],
+            "converged": true,
+            "steps_taken": 2,
+            "q_ref": 0.04254700988531113,
+            "trace": [
+              {
+                "step": 0,
+                "node": [
+                  3,
+                  1
+                ],
+                "eta_NN_net": 0.00022944141528569162,
+                "eta_Kt_net": 0.00017615844262763858,
+                "eta_P_net": -0.004024850204586983,
+                "eta_corner_net": 7.641259435331449e-05,
+                "eta_abs_sum": 0.004506862656853627,
+                "eta_total_net_v2": -0.003542837752320338,
+                "true_err": -0.0034567341208457947,
+                "effectivity_tot": 1.0249089540775775,
+                "recommended_axis": "P",
+                "action": "refine_P_to_2"
+              },
+              {
+                "step": 1,
+                "node": [
+                  3,
+                  2
+                ],
+                "eta_NN_net": -0.0004924169043079019,
+                "eta_Kt_net": -0.00010733281669672579,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.0005997497210046276,
+                "eta_total_net_v2": -0.0005997497210046276,
+                "true_err": -0.000551857054233551,
+                "effectivity_tot": 1.0867845511870688,
+                "recommended_axis": "NN",
+                "action": "STOP"
+              }
+            ]
+          },
+          "fine_tune_logs": []
+        }
+      ]
+    },
+    "Q_st": {
+      "converged_count": 0,
+      "cumulative_wall_s": {
+        "mean": 644.7059483016668,
+        "std": 1.511593722657751
+      },
+      "final_abs_true_err": {
+        "mean": 0.0008561549087365469,
+        "std": 3.231281251087715e-05
+      },
+      "per_seed": [
+        {
+          "seed": 42.0,
+          "converged": false,
+          "final_node": [
+            5,
+            2
+          ],
+          "steps_taken": 5,
+          "n_ft_rounds": 2,
+          "loop_wall_s": 276.29030629,
+          "cumulative_wall_s": 646.436841583,
+          "uniform_72_wall_s": 560.528336645,
+          "final_true_err": 0.0008262209594249725,
+          "trajectory": {
+            "qname": "Q_st",
+            "tau_qoi": 0.0008,
+            "start_node": [
+              3,
+              1
+            ],
+            "final_node": [
+              5,
+              2
+            ],
+            "converged": false,
+            "steps_taken": 5,
+            "q_ref": 0.02922981232404709,
+            "trace": [
+              {
+                "step": 0,
+                "node": [
+                  3,
+                  1
+                ],
+                "eta_NN_net": 0.0001383893977617845,
+                "eta_Kt_net": 0.004011256620287895,
+                "eta_P_net": -0.0016983564710244536,
+                "eta_corner_net": 0.00010966206900775433,
+                "eta_abs_sum": 0.005957664558081888,
+                "eta_total_net_v2": 0.0025609516160329804,
+                "true_err": 0.0023724455386400223,
+                "effectivity_tot": 1.0794564403366735,
+                "recommended_axis": "Kt",
+                "action": "refine_P_to_2"
+              },
+              {
+                "step": 1,
+                "node": [
+                  3,
+                  2
+                ],
+                "eta_NN_net": -0.0001580490788910538,
+                "eta_Kt_net": 0.003902621567249298,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.004060670646140352,
+                "eta_total_net_v2": 0.0037445724883582443,
+                "true_err": 0.003650994971394539,
+                "effectivity_tot": 1.0256306890852722,
+                "recommended_axis": "Kt",
+                "action": "refine_Kt_to_5"
+              },
+              {
+                "step": 2,
+                "node": [
+                  5,
+                  2
+                ],
+                "eta_NN_net": -0.00025207269936800003,
+                "eta_Kt_net": 0.0011527093593031168,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.0014047820586711168,
+                "eta_total_net_v2": 0.0009006366599351168,
+                "true_err": 0.0008504912257194519,
+                "effectivity_tot": 1.0589605544410474,
+                "recommended_axis": "Kt",
+                "action": "refine_NN_live"
+              },
+              {
+                "step": 3,
+                "node": [
+                  5,
+                  2
+                ],
+                "eta_NN_net": -0.00025057452148757875,
+                "eta_Kt_net": 0.0011516644153743982,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.001402238936861977,
+                "eta_total_net_v2": 0.0009010898938868195,
+                "true_err": 0.0008520111441612244,
+                "effectivity_tot": 1.0576034128918719,
+                "recommended_axis": "Kt",
+                "action": "refine_NN_live"
+              },
+              {
+                "step": 4,
+                "node": [
+                  5,
+                  2
+                ],
+                "eta_NN_net": -0.0002763669181149453,
+                "eta_Kt_net": 0.0011523424182087183,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.0014287093363236636,
+                "eta_total_net_v2": 0.000875975500093773,
+                "true_err": 0.0008262209594249725,
+                "effectivity_tot": 1.0602194123753872,
+                "recommended_axis": "Kt",
+                "action": "refine_NN_stop"
+              }
+            ]
+          },
+          "fine_tune_logs": [
+            {
+              "round": 1,
+              "node": [
+                5,
+                2
+              ],
+              "step": 2,
+              "wall_s": 128.583972979,
+              "last_loss": 0.08226650208234787
+            },
+            {
+              "round": 2,
+              "node": [
+                5,
+                2
+              ],
+              "step": 3,
+              "wall_s": 128.71583617399983,
+              "last_loss": 0.0429077073931694
+            }
+          ]
+        },
+        {
+          "seed": 43.0,
+          "converged": false,
+          "final_node": [
+            5,
+            2
+          ],
+          "steps_taken": 5,
+          "n_ft_rounds": 2,
+          "loop_wall_s": 275.8776373810001,
+          "cumulative_wall_s": 644.0352371710001,
+          "uniform_72_wall_s": 560.528336645,
+          "final_true_err": 0.0008904114365577698,
+          "trajectory": {
+            "qname": "Q_st",
+            "tau_qoi": 0.0008,
+            "start_node": [
+              3,
+              1
+            ],
+            "final_node": [
+              5,
+              2
+            ],
+            "converged": false,
+            "steps_taken": 5,
+            "q_ref": 0.02922981232404709,
+            "trace": [
+              {
+                "step": 0,
+                "node": [
+                  3,
+                  1
+                ],
+                "eta_NN_net": 9.75908333202824e-05,
+                "eta_Kt_net": 0.0040154000744223595,
+                "eta_P_net": -0.00169997604098171,
+                "eta_corner_net": 0.00010979804210364819,
+                "eta_abs_sum": 0.005922764990828,
+                "eta_total_net_v2": 0.00252281290886458,
+                "true_err": 0.0023318342864513397,
+                "effectivity_tot": 1.081900597963965,
+                "recommended_axis": "Kt",
+                "action": "refine_P_to_2"
+              },
+              {
+                "step": 1,
+                "node": [
+                  3,
+                  2
+                ],
+                "eta_NN_net": -0.00020006443082820624,
+                "eta_Kt_net": 0.003902698867022991,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.004102763297851197,
+                "eta_total_net_v2": 0.003702634436194785,
+                "true_err": 0.003608953207731247,
+                "effectivity_tot": 1.0259580058458087,
+                "recommended_axis": "Kt",
+                "action": "refine_Kt_to_5"
+              },
+              {
+                "step": 2,
+                "node": [
+                  5,
+                  2
+                ],
+                "eta_NN_net": -0.00019139854703098536,
+                "eta_Kt_net": 0.0011522627901285887,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.001343661337159574,
+                "eta_total_net_v2": 0.0009608642430976033,
+                "true_err": 0.0009114239364862442,
+                "effectivity_tot": 1.0542451263700219,
+                "recommended_axis": "Kt",
+                "action": "refine_NN_live"
+              },
+              {
+                "step": 3,
+                "node": [
+                  5,
+                  2
+                ],
+                "eta_NN_net": -0.0002297328901477158,
+                "eta_Kt_net": 0.0011529811890795827,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.0013827140792272985,
+                "eta_total_net_v2": 0.0009232482989318669,
+                "true_err": 0.0008730106055736542,
+                "effectivity_tot": 1.057545341416788,
+                "recommended_axis": "Kt",
+                "action": "refine_NN_live"
+              },
+              {
+                "step": 4,
+                "node": [
+                  5,
+                  2
+                ],
+                "eta_NN_net": -0.00021221465431153774,
+                "eta_Kt_net": 0.0011519757099449635,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.0013641903642565012,
+                "eta_total_net_v2": 0.0009397610556334257,
+                "true_err": 0.0008904114365577698,
+                "effectivity_tot": 1.0554233886150834,
+                "recommended_axis": "Kt",
+                "action": "refine_NN_stop"
+              }
+            ]
+          },
+          "fine_tune_logs": [
+            {
+              "round": 1,
+              "node": [
+                5,
+                2
+              ],
+              "step": 2,
+              "wall_s": 128.44788770600007,
+              "last_loss": 0.06081512197852135
+            },
+            {
+              "round": 2,
+              "node": [
+                5,
+                2
+              ],
+              "step": 3,
+              "wall_s": 128.471713958,
+              "last_loss": 0.04824107885360718
+            }
+          ]
+        },
+        {
+          "seed": 44.0,
+          "converged": false,
+          "final_node": [
+            5,
+            2
+          ],
+          "steps_taken": 5,
+          "n_ft_rounds": 2,
+          "loop_wall_s": 275.6532431220003,
+          "cumulative_wall_s": 643.6457661510003,
+          "uniform_72_wall_s": 560.528336645,
+          "final_true_err": 0.0008518323302268982,
+          "trajectory": {
+            "qname": "Q_st",
+            "tau_qoi": 0.0008,
+            "start_node": [
+              3,
+              1
+            ],
+            "final_node": [
+              5,
+              2
+            ],
+            "converged": false,
+            "steps_taken": 5,
+            "q_ref": 0.02922981232404709,
+            "trace": [
+              {
+                "step": 0,
+                "node": [
+                  3,
+                  1
+                ],
+                "eta_NN_net": 8.932202763389796e-05,
+                "eta_Kt_net": 0.00402648001909256,
+                "eta_P_net": -0.0016970839351415634,
+                "eta_corner_net": 0.00010975391342071816,
+                "eta_abs_sum": 0.005922639895288739,
+                "eta_total_net_v2": 0.0025284720250056125,
+                "true_err": 0.0023234430700540543,
+                "effectivity_tot": 1.088243588833355,
+                "recommended_axis": "Kt",
+                "action": "refine_P_to_2"
+              },
+              {
+                "step": 1,
+                "node": [
+                  3,
+                  2
+                ],
+                "eta_NN_net": -0.00019816725398413837,
+                "eta_Kt_net": 0.003908237442374229,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.004106404696358368,
+                "eta_total_net_v2": 0.003710070188390091,
+                "true_err": 0.003610670566558838,
+                "effectivity_tot": 1.0275294076263475,
+                "recommended_axis": "Kt",
+                "action": "refine_Kt_to_5"
+              },
+              {
+                "step": 2,
+                "node": [
+                  5,
+                  2
+                ],
+                "eta_NN_net": -0.00023005332332104445,
+                "eta_Kt_net": 0.0011559197446331382,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.0013859730679541826,
+                "eta_total_net_v2": 0.0009258664213120937,
+                "true_err": 0.0008728727698326111,
+                "effectivity_tot": 1.0607117707310827,
+                "recommended_axis": "Kt",
+                "action": "refine_NN_live"
+              },
+              {
+                "step": 3,
+                "node": [
+                  5,
+                  2
+                ],
+                "eta_NN_net": -0.00024341493553947657,
+                "eta_Kt_net": 0.001155262696556747,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.0013986776320962235,
+                "eta_total_net_v2": 0.0009118477610172704,
+                "true_err": 0.0008593946695327759,
+                "effectivity_tot": 1.0610349276578728,
+                "recommended_axis": "Kt",
+                "action": "refine_NN_live"
+              },
+              {
+                "step": 4,
+                "node": [
+                  5,
+                  2
+                ],
+                "eta_NN_net": -0.00025092560099437833,
+                "eta_Kt_net": 0.0011551654897630215,
+                "eta_P_net": 0.0,
+                "eta_corner_net": 0.0,
+                "eta_abs_sum": 0.0014060910907573998,
+                "eta_total_net_v2": 0.0009042398887686431,
+                "true_err": 0.0008518323302268982,
+                "effectivity_tot": 1.0615233264600152,
+                "recommended_axis": "Kt",
+                "action": "refine_NN_stop"
+              }
+            ]
+          },
+          "fine_tune_logs": [
+            {
+              "round": 1,
+              "node": [
+                5,
+                2
+              ],
+              "step": 2,
+              "wall_s": 128.368584327,
+              "last_loss": 0.05771702527999878
+            },
+            {
+              "round": 2,
+              "node": [
+                5,
+                2
+              ],
+              "step": 3,
+              "wall_s": 128.3453553280001,
+              "last_loss": 0.08455038070678711
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "part_s21b_parametric_operator_crossover": {
+    "description": "Genuine parametric branch-trunk neural operator on 16 held-out ICs (float64)",
+    "eps": 0.1,
+    "sigma": 0.55,
+    "n_train_ic": 16,
+    "n_test_ic": 16,
+    "n_mc": 4000,
+    "classical_reference": {
+      "C_2_2": {
+        "e_var_vs_C24": 0.004740763028980326,
+        "err_Q_T_vs_C24": 0.003084899952826568,
+        "err_Q_T_vs_MC": 0.050593182248000725
+      },
+      "C_2_3": {
+        "e_var_vs_C24": 0.00023477628639185214,
+        "err_Q_T_vs_C24": 0.00018243418716887326,
+        "err_Q_T_vs_MC": 0.05364752548566591
+      },
+      "C_2_4": {
+        "e_var_vs_C24": 0.0,
+        "err_Q_T_vs_C24": 0.0,
+        "err_Q_T_vs_MC": 0.05383994892040701
+      }
+    },
+    "classical_eta_cl_23": {
+      "eta_cl": 0.00026339007349450135,
+      "d22_minus_d23_mean": 0.0003619806262917403,
+      "exact_cs_bound": 0.007213780491020903
+    },
+    "variants": {
+      "fixed_C22": {
+        "per_seed": [
+          {
+            "seed": 42.0,
+            "final_q": 2.0,
+            "latched": 0.0,
+            "e_opt_vs_own": 0.04485432289092468,
+            "e_var_vs_C24": 0.04472911833813869,
+            "err_Q_T_vs_C24": 0.010278565298883801,
+            "err_Q_T_vs_MC": 0.043026792196233135,
+            "wall_s": 4.451912517999972,
+            "eta_cl_gate": NaN,
+            "d22_minus_d23_gate": NaN
+          },
+          {
+            "seed": 43.0,
+            "final_q": 2.0,
+            "latched": 0.0,
+            "e_opt_vs_own": 0.04550959928921509,
+            "e_var_vs_C24": 0.044689727074024285,
+            "err_Q_T_vs_C24": 0.005216196570175981,
+            "err_Q_T_vs_MC": 0.05650374896323347,
+            "wall_s": 4.44402436900009,
+            "eta_cl_gate": NaN,
+            "d22_minus_d23_gate": NaN
+          },
+          {
+            "seed": 44.0,
+            "final_q": 2.0,
+            "latched": 0.0,
+            "e_opt_vs_own": 0.05169928800399288,
+            "e_var_vs_C24": 0.051662129306534764,
+            "err_Q_T_vs_C24": 0.00876564814882447,
+            "err_Q_T_vs_MC": 0.04464038493763544,
+            "wall_s": 4.300965434999853,
+            "eta_cl_gate": NaN,
+            "d22_minus_d23_gate": NaN
+          }
+        ],
+        "summary": {
+          "e_opt_vs_own": {
+            "mean": 0.047354403394710885,
+            "std": 0.003777017803839529
+          },
+          "e_var_vs_C24": {
+            "mean": 0.047026991572899246,
+            "std": 0.00401419534592563
+          },
+          "err_Q_T_vs_C24": {
+            "mean": 0.00808680333929475,
+            "std": 0.002598560561718504
+          },
+          "err_Q_T_vs_MC": {
+            "mean": 0.04805697536570068,
+            "std": 0.007359477463771413
+          },
+          "wall_s": {
+            "mean": 4.398967440666638,
+            "std": 0.08496381912140935
+          },
+          "latched": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        }
+      },
+      "latched_step4_C23": {
+        "per_seed": [
+          {
+            "seed": 42.0,
+            "final_q": 3.0,
+            "latched": 1.0,
+            "e_opt_vs_own": 0.04436735582467486,
+            "e_var_vs_C24": 0.044385495279292295,
+            "err_Q_T_vs_C24": 0.007892628976286339,
+            "err_Q_T_vs_MC": 0.04553929256322517,
+            "wall_s": 5.483653372999925,
+            "eta_cl_gate": 0.000157842465831297,
+            "d22_minus_d23_gate": 0.0003226141753513236
+          },
+          {
+            "seed": 43.0,
+            "final_q": 3.0,
+            "latched": 1.0,
+            "e_opt_vs_own": 0.044683664241753546,
+            "e_var_vs_C24": 0.044693185579149954,
+            "err_Q_T_vs_C24": 0.004442614282114574,
+            "err_Q_T_vs_MC": 0.054556755769479576,
+            "wall_s": 5.517927429000338,
+            "eta_cl_gate": 0.00014386925801032345,
+            "d22_minus_d23_gate": 0.00031694698340852315
+          },
+          {
+            "seed": 44.0,
+            "final_q": 3.0,
+            "latched": 1.0,
+            "e_opt_vs_own": 0.048864854511609705,
+            "e_var_vs_C24": 0.04888368040805424,
+            "err_Q_T_vs_C24": 0.003729583605987171,
+            "err_Q_T_vs_MC": 0.05113602690196575,
+            "wall_s": 5.49317665999979,
+            "eta_cl_gate": 0.00012487498475970447,
+            "d22_minus_d23_gate": 0.000312056872250327
+          }
+        ],
+        "summary": {
+          "e_opt_vs_own": {
+            "mean": 0.04597195819267937,
+            "std": 0.002510308663837819
+          },
+          "e_var_vs_C24": {
+            "mean": 0.04598745375549883,
+            "std": 0.002512919606232135
+          },
+          "err_Q_T_vs_C24": {
+            "mean": 0.005354942288129361,
+            "std": 0.0022264306595336674
+          },
+          "err_Q_T_vs_MC": {
+            "mean": 0.050410691744890164,
+            "std": 0.004552278988221767
+          },
+          "wall_s": {
+            "mean": 5.4982524873333505,
+            "std": 0.017691827096712076
+          },
+          "latched": {
+            "mean": 1.0,
+            "std": 0.0
+          }
+        }
+      },
+      "fixed_C24": {
+        "per_seed": [
+          {
+            "seed": 42.0,
+            "final_q": 4.0,
+            "latched": 0.0,
+            "e_opt_vs_own": 0.044708726669775135,
+            "e_var_vs_C24": 0.044708726669775135,
+            "err_Q_T_vs_C24": 0.009718285597068988,
+            "err_Q_T_vs_MC": 0.04363385609653577,
+            "wall_s": 5.803481417000057,
+            "eta_cl_gate": NaN,
+            "d22_minus_d23_gate": NaN
+          },
+          {
+            "seed": 43.0,
+            "final_q": 4.0,
+            "latched": 0.0,
+            "e_opt_vs_own": 0.043914246809552644,
+            "e_var_vs_C24": 0.043914246809552644,
+            "err_Q_T_vs_C24": 0.009083394328919614,
+            "err_Q_T_vs_MC": 0.044268158318209586,
+            "wall_s": 5.755817648000175,
+            "eta_cl_gate": NaN,
+            "d22_minus_d23_gate": NaN
+          },
+          {
+            "seed": 44.0,
+            "final_q": 4.0,
+            "latched": 0.0,
+            "e_opt_vs_own": 0.05168874038006114,
+            "e_var_vs_C24": 0.05168874038006114,
+            "err_Q_T_vs_C24": 0.006916426684879689,
+            "err_Q_T_vs_MC": 0.04802546251080114,
+            "wall_s": 5.779592898999908,
+            "eta_cl_gate": NaN,
+            "d22_minus_d23_gate": NaN
+          }
+        ],
+        "summary": {
+          "e_opt_vs_own": {
+            "mean": 0.046770571286462975,
+            "std": 0.0042777435625564264
+          },
+          "e_var_vs_C24": {
+            "mean": 0.046770571286462975,
+            "std": 0.0042777435625564264
+          },
+          "err_Q_T_vs_C24": {
+            "mean": 0.008572702203622764,
+            "std": 0.0014690841283207065
+          },
+          "err_Q_T_vs_MC": {
+            "mean": 0.045309158975182166,
+            "std": 0.002373670891323647
+          },
+          "wall_s": {
+            "mean": 5.779630654666714,
+            "std": 0.023831906930338594
+          },
+          "latched": {
+            "mean": 0.0,
+            "std": 0.0
+          }
+        }
+      }
+    }
+  }
+}

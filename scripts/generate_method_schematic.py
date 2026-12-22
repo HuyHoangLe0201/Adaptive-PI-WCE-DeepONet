@@ -2,7 +2,7 @@
 
 Panel (a): Mode-0-unweighted signed compressive calibration (Proposition 1).
 Panel (b): Three-way hybrid DWR index-set partition with back-reaction and
-           second-order active tangent monitor eta_NN^(2) (Theorem 2).
+           second-order active tangent monitor eta_NN^(2) (Theorem 1).
 """
 
 from __future__ import annotations
