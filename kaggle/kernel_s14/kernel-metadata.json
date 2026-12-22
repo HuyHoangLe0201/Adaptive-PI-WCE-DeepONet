@@ -1,0 +1,16 @@
+{
+  "id": "hoangle0201/gap-1-1-s14-cubic-flux-deconfound-gpu",
+  "title": "Gap 1.1 S14 Cubic-Flux Deconfound GPU",
+  "code_file": "run_s14.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [
+    "hoangle0201/gap-1-1-adaptive-wce"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

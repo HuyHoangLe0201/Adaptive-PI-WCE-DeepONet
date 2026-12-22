@@ -99,7 +99,9 @@ def compute_cubic_flux_collocation_weights(
       - ``naive_slope_sat``: wrong Burgers-only sign (-d_x u_bar)_+^2 with Eq. (14) rational saturation.
       - ``unsigned_flux_grad``: (2 u_bar d_x u_bar)^2 (unbounded).
       - ``unsigned_flux_sat``: (2 u_bar d_x u_bar)^2 with Eq. (14) rational saturation.
+      - ``unsigned_flux_ic_pe_sat_energy``: IC-anchored viscous Peclet gate on Eq. (14) rationally saturated (2 u_bar d_x u_bar)^2.
       - ``prop1_flux_comp`` / ``prop1_unbounded``: exact Proposition 1 signed divergence (-2 u_bar d_x u_bar)_+^2 (unbounded).
+      - ``prop1_sat``: exact Proposition 1 signed divergence (-2 u_bar d_x u_bar)_+^2 with Eq. (14) rational saturation (fixed c_comp, no Peclet gate).
       - ``prop1_flux_comp_energy``: IC-anchored viscous Peclet gate on unbounded (-2 u_bar d_x u_bar)_+^2.
       - ``prop1_sat_energy``: IC-anchored viscous Peclet gate on Eq. (14) rationally saturated (-2 u_bar d_x u_bar)_+^2.
     """
@@ -124,6 +126,27 @@ def compute_cubic_flux_collocation_weights(
             g2 = div_fp.pow(2)
             m = g2.mean(dim=(1, 2), keepdim=True)
             w = 1.0 + c_comp * g2 / (m + g2 + eps)
+            return w / (w.mean(dim=(1, 2), keepdim=True) + eps)
+        if scheme == "unsigned_flux_ic_pe_sat_energy":
+            if nu is None or t_grid is None:
+                raise ValueError("nu and t_grid are required for unsigned_flux_ic_pe_sat_energy.")
+            _, c_eff = compute_ic_viscous_peclet_gate(
+                div_fp[..., 0],
+                nu=nu,
+                t_grid=t_grid,
+                domain_length=domain_length,
+                c_comp=c_comp,
+                spatial_dims=(1,),
+                eps=eps,
+            )
+            g2 = div_fp.pow(2)
+            m = g2.mean(dim=(1, 2), keepdim=True)
+            w = 1.0 + c_eff.unsqueeze(1) * g2 / (m + g2 + eps)
+            return w / (w.mean(dim=(1, 2), keepdim=True) + eps)
+        if scheme == "prop1_sat":
+            c2 = torch.clamp(-div_fp, min=0.0).pow(2)
+            m = c2.mean(dim=(1, 2), keepdim=True)
+            w = 1.0 + c_comp * c2 / (m + c2 + eps)
             return w / (w.mean(dim=(1, 2), keepdim=True) + eps)
         if scheme == "prop1_flux_comp":
             c2 = torch.clamp(-div_fp, min=0.0).pow(2)

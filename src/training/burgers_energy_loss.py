@@ -116,6 +116,11 @@ def compute_collocation_weights(
                 raise ValueError("res_sq is required for RAD collocation weighting.")
             r_mag = res_sq.detach().sqrt().clamp_min(1.0e-6)
             w = 0.5 + 0.5 * r_mag / (r_mag.mean() + eps)
+        elif scheme == "precomputed":
+            if rba_weights is None:
+                raise ValueError("rba_weights tensor is required for precomputed weighting.")
+            w = rba_weights.detach().clamp_min(0.0)
+            return w / w.mean(dim=(1, 2), keepdim=True).clamp_min(eps)
         elif scheme == "rba":
             # Residual-based attention (Anagnostopoulos et al., CMAME 2024)
             if rba_weights is not None:
@@ -163,6 +168,54 @@ def compute_collocation_weights(
         else:
             raise ValueError(f"Unsupported collocation scheme: {scheme}")
         return w / (w.mean() + eps)
+
+
+def update_rba_weights(
+    rba_weights: torch.Tensor,
+    res_sq: torch.Tensor,
+    gamma: float = 0.999,
+    eta: float = 0.01,
+    eps: float = 1.0e-8,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Stateful EMA update for Residual-Based Attention (Anagnostopoulos et al., CMAME 2024).
+
+    Updates persistent per-point multiplier lambda^{(k+1)} = gamma * lambda^{(k)} + eta * |r| / ||r||_inf
+    and returns (updated_raw_state, unit_mean_normalized_weights).
+    """
+    with torch.no_grad():
+        r_mag = res_sq.detach().sqrt().clamp_min(eps)
+        reduce_dims = tuple(range(1, r_mag.ndim))
+        r_max = r_mag.amax(dim=reduce_dims, keepdim=True).clamp_min(eps)
+        new_state = gamma * rba_weights.detach() + eta * (r_mag / r_max)
+        w_norm = new_state / new_state.mean(dim=reduce_dims, keepdim=True).clamp_min(eps)
+        return new_state, w_norm
+
+
+def compute_rad_resample_weights(
+    res_sq: torch.Tensor,
+    k: float = 1.0,
+    c: float = 1.0,
+    eps: float = 1.0e-8,
+    generator: torch.Generator | None = None,
+) -> torch.Tensor:
+    """Stochastic Residual-based Adaptive Distribution (RAD; Wu et al., CMAME 2023).
+
+    Computes density p(x,t) proportional to |r|^k / E[|r|^k] + c on each sample's
+    space-time grid and draws an equal-budget empirical collocation resampling mask
+    (normalized to unit mean per sample).
+    """
+    with torch.no_grad():
+        r_mag = res_sq.detach().sqrt().clamp_min(eps).pow(k)
+        bs = r_mag.shape[0]
+        flat = r_mag.reshape(bs, -1)
+        n_pts = flat.shape[1]
+        mean_r = flat.mean(dim=1, keepdim=True).clamp_min(eps)
+        probs = (flat / mean_r) + c
+        probs = probs / probs.sum(dim=1, keepdim=True).clamp_min(eps)
+        idx = torch.multinomial(probs, num_samples=n_pts, replacement=True, generator=generator)
+        counts = torch.zeros_like(flat)
+        counts.scatter_add_(1, idx, torch.ones_like(flat))
+        return counts.view_as(r_mag)  # exact mean 1.0 per sample
 
 
 def _causal_time_weights(per_t: torch.Tensor, causal_eps: float) -> torch.Tensor:
@@ -335,4 +388,5 @@ def compute_burgers_wce_energy_loss(
         "energy": loss_eng,
         "ic": loss_ic,
         "residual": residual.detach(),
+        "res_sq_agg": res_sq_agg.detach(),
     }

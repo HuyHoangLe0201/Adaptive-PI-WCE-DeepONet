@@ -291,7 +291,7 @@ def make_fig4_allencahn(m3: dict, s6: dict) -> None:
     plt.close(fig)
 
 
-def make_fig5_ouu(s5: dict) -> None:
+def make_fig5_ouu(s5: dict, s18: dict) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.0))
     c = s5["part_s5c_60query_ouu"]
     betas = c["betas"]
@@ -307,7 +307,7 @@ def make_fig5_ouu(s5: dict) -> None:
         ws_m.append(float(np.mean([q["certificate"]["subopt_warm_start_1step"] for q in sub])) * 1e3)
         bd_m.append(float(np.mean([q["certificate"]["two_delta_bar_bound"] for q in sub])) * 1e3)
 
-    ax.plot(betas, bd_m, "^:", color=OKABE_GRAY, lw=1.7, ms=6.2, label=r"Prop. 2 bound $2\bar{\delta}_{2\mathrm{pt}}$ (60/60 hold)")
+    ax.plot(betas, bd_m, "^:", color=OKABE_GRAY, lw=1.7, ms=6.2, label=r"Prop. 3 bound $2\bar{\delta}_{2\mathrm{pt}}$ (60/60 hold)")
     ax.plot(betas, p1_m, "s--", color=OKABE_ORANGE, lw=1.9, ms=6.5, label=r"Surr. $(5,1)$ vs. AD-WCE")
     ax.plot(betas, p2_m, "o-", color=OKABE_BLUE, lw=2.0, ms=6.5, label=r"Surr. $(5,2)$ vs. AD-WCE")
     ax.plot(betas, ws_m, "d-", color=OKABE_GREEN, lw=1.7, ms=5.8, label=r"$(5,2)$ + 1-step polish")
@@ -319,50 +319,57 @@ def make_fig5_ouu(s5: dict) -> None:
     ax.set_title("(a) 60-query OUU suboptimality (12 targets $\\times$ 5 $\\beta$)")
     ax.legend(loc="upper left", fontsize=9.3, frameon=True, framealpha=0.92)
 
-    # Panel B: 60-query realized end-to-end wall-clock break-even (stacked offline + online)
+    # Panel B: S18 unified single-session 3-seed d_a=3 60-query wall-clock break-even
     ax = axes[1]
-    tots = c["totals_s"]
-    off_s = float(c["offline_train_s_p2"])
+    d3 = s18["part_d3"]
+    m = d3["methods"]
+    sup64 = m["supervised_N64"]["summary"]
+    p2 = m["pi_wce_p2"]["summary"]
+    ws1 = m["pi_wce_p2_polish1"]["summary"]
+    ad_tot = float(d3["ad_total_s"])
+    p2_off = float(p2["offline_s"]["mean"])
+    p2_on = float(p2["online_s"]["mean"])
+    ws1_extra = float(ws1["online_s"]["mean"]) - p2_on
+
     methods = [
-        "Surr. $(5,2)$\n+ train",
+        "Sup. $N=64$\n+ data/train",
+        "PI-WCE $(5,2)$\n+ train",
         "$(5,2)$ + WS1\n+ train",
         "AD-WCE\n$(5,2)$",
-        "Proj. FD-WCE\n$(5,2)$",
     ]
-    off_vals = [off_s, off_s, 0.0, 0.0]
-    on_vals = [
-        float(tots["surr_P2"]),
-        float(tots["surr_P2"]),
-        float(tots["wce_ad_52"]),
-        float(c["projected_fd52_s"]),
-    ]
-    ws_vals = [0.0, float(tots["warm_start_1step"]), 0.0, 0.0]
+    off_vals = [float(sup64["offline_s"]["mean"]), p2_off, p2_off, 0.0]
+    on_vals = [float(sup64["online_s"]["mean"]), p2_on, p2_on, ad_tot]
+    ws_vals = [0.0, 0.0, ws1_extra, 0.0]
     bottoms_ws = [ov + nv for ov, nv in zip(off_vals, on_vals)]
     xm = np.arange(len(methods))
-    ax.bar(xm, off_vals, 0.56, color="#CBD5E1", edgecolor="black", linewidth=0.5, label="Offline training (241.6 s)")
-    ax.bar(xm, on_vals, 0.56, bottom=off_vals, color=[OKABE_GREEN, OKABE_GREEN, OKABE_ORANGE, OKABE_VERM],
+    ax.bar(xm, off_vals, 0.56, color="#CBD5E1", edgecolor="black", linewidth=0.5, label="Offline data/train")
+    ax.bar(xm, on_vals, 0.56, bottom=off_vals, color=[OKABE_GREEN, OKABE_GREEN, OKABE_GREEN, OKABE_ORANGE],
            edgecolor="black", linewidth=0.5, label="Online 60-query solve")
     ax.bar(xm, ws_vals, 0.56, bottom=bottoms_ws, color=OKABE_BLUE,
            edgecolor="black", linewidth=0.5, label="1-step AD-WCE polish")
     for i, (ov, nv, wv) in enumerate(zip(off_vals, on_vals, ws_vals)):
         tot_v = ov + nv + wv
-        ax.text(xm[i], tot_v + 32.0, f"{tot_v:.0f} s",
+        ax.text(xm[i], tot_v + 10.0, f"{tot_v:.0f} s",
                 ha="center", va="bottom", fontsize=9.6, fontweight="bold", color=OKABE_NAVY)
 
     ax.set_xticks(xm)
     ax.set_xticklabels(methods, fontsize=9.2)
     ax.set_ylabel("Total 60-query wall-clock time (s)")
-    ax.set_ylim(0.0, 1740.0)
+    ax.set_ylim(0.0, 560.0)
     ax.set_title("(b) End-to-end 60-query break-even (T4 GPU)")
+    be_ad = float(p2["be_ad"]["mean"])
+    alg1_be_ad = float(d3["full_alg1_be_ad"]["mean"])
+    speedup_ad = float(p2["speedup_ad"]["mean"])
+    sup_be_ad = float(sup64["be_ad"]["mean"])
     ax.text(
-        0.04, 0.71,
-        f"Break-even: {c['break_even_queries_vs_ad52']:.1f} queries\n"
-        f"Online: {c['online_speedup_p2_vs_ad52']:.1f}$\\times$ vs. AD-WCE\n"
-        f"WS1 online: {c['online_speedup_p2_ws1_vs_ad52']:.1f}$\\times$",
-        transform=ax.transAxes, fontsize=9.2, va="top", ha="left",
-        bbox=dict(boxstyle="round,pad=0.28", fc="#F8FAFC", ec="#CBD5E1", lw=0.7),
+        0.025, 0.725,
+        f"PI-WCE BE: {be_ad:.1f} q (Alg. 1: {alg1_be_ad:.1f})\n"
+        f"Online: {speedup_ad:.1f}$\\times$ vs. AD-WCE\n"
+        f"Sup. $N=64$ BE: {sup_be_ad:.1f} q ($d_a=3$)",
+        transform=ax.transAxes, fontsize=8.2, va="top", ha="left",
+        bbox=dict(boxstyle="round,pad=0.25", fc="#F8FAFC", ec="#CBD5E1", lw=0.7),
     )
-    ax.legend(loc="upper left", fontsize=9.2, frameon=True, framealpha=0.92)
+    ax.legend(loc="upper left", fontsize=8.8, frameon=True, framealpha=0.92)
 
     fig.tight_layout()
     fig.savefig(FIG_DIR / "fig5_ouu_amortization.pdf")
@@ -416,6 +423,7 @@ def main() -> None:
         "results/kaggle_s6_download/results/s6_strengthening/summary_s6_strengthening.json",
         "results/s6_strengthening/summary_s6_strengthening.json",
     )
+    s18 = _load_result_json("summary_s18_ouu_fairness.json")
 
     # Remove legacy overlapping figure filenames so paper/figures/ holds exactly fig1..fig5
     for old_name in (
@@ -431,7 +439,7 @@ def main() -> None:
     make_fig2_burgers(m2, m3, m4)
     make_fig3_dwr(e12, s4)
     make_fig4_allencahn(m3, s6)
-    make_fig5_ouu(s5)
+    make_fig5_ouu(s5, s18)
     for f in sorted(FIG_DIR.glob("*.pdf")):
         print(f"{f.name}: {f.stat().st_size} bytes")
 
