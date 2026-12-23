@@ -173,15 +173,17 @@ def _draw_panel_b(ax: plt.Axes) -> None:
             bbox=dict(boxstyle="round,pad=0.14", fc="white", ec=C_ORANGE, lw=0.7, alpha=0.95), zorder=7)
 
     # Bottom decision box
-    dec_y, dec_h = 0.038, 0.168
-    ax.add_patch(FancyBboxPatch((0.03, dec_y), 0.94, dec_h, boxstyle="round,pad=0.012,rounding_size=0.02",
+    dec_y, dec_h = 0.032, 0.180
+    ax.add_patch(FancyBboxPatch((0.025, dec_y), 0.95, dec_h, boxstyle="round,pad=0.012,rounding_size=0.02",
                                 facecolor=C_LIGHT_BG, edgecolor=C_NAVY, lw=1.15, zorder=2))
-    ax.text(0.50, dec_y + dec_h - 0.022, "Algorithm 1: Anisotropic Refinement & Regime Monitor",
+    ax.text(0.50, dec_y + dec_h - 0.018, "Algorithm 1: Anisotropic Refinement & Regime Monitor",
             fontsize=11.0, fontweight="bold", color=C_NAVY, ha="center", va="top")
-    ax.text(0.50, dec_y + 0.056,
-            "Axis $= \\arg\\max\\{|\\eta_{\\mathrm{NN}}^{(2)}|,\\; |\\eta_{K_t}^{\\mathrm{net}}|,\\; |\\eta_P^{\\mathrm{net}}|,\\; |\\eta_{\\mathrm{corner}}^{\\mathrm{net}}|\\}$  |  "
-            "Flags: $\\rho_{\\mathrm{lin}}$, $\\langle D_{2,2}\\rangle > \\tau_{\\mathrm{cl}}$",
-            fontsize=9.1, color=C_DARK, ha="center", va="center")
+    ax.text(0.50, dec_y + 0.090,
+            "Axis $= \\arg\\max\\{|\\eta_{\\mathrm{NN}}^{(2)}|,\\; |\\eta_{K_t}^{\\mathrm{net}}|,\\; |\\eta_P^{\\mathrm{net}}|,\\; |\\eta_{\\mathrm{corner}}^{\\mathrm{net}}|\\}$",
+            fontsize=10.5, color=C_DARK, ha="center", va="center")
+    ax.text(0.50, dec_y + 0.030,
+            "Regime flags: $\\rho_{\\mathrm{lin}}$, $\\kappa_S$, $\\langle D_{2,2}\\rangle > \\tau_{\\mathrm{cl}}$",
+            fontsize=10.2, color="#334155", ha="center", va="center")
 
     _arrow(ax, (0.50, gy0 - 0.112), (0.50, dec_y + dec_h + 0.015), C_NAVY, lw=1.3, mut=11.0)
 

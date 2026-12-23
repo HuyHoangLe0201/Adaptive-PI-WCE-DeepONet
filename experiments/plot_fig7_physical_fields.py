@@ -112,7 +112,7 @@ def make_fig7(npz_path: Path, pdf_out: Path, png_out: Path | None = None) -> Non
     im6 = axes[1, 2].imshow(
         _tr(ac_e22), origin="lower", extent=extent_a, cmap="viridis", vmin=0.0, vmax=vmax_a, aspect="equal"
     )
-    axes[1, 2].set_title(r"(g) $|\mathrm{Var}_{\mathcal{C}_{2,2}}-\mathrm{Var}_{\mathcal{C}_{2,4}}|$")
+    axes[1, 2].set_title(r"(g) $|\mathrm{Var}(\mathcal{C}_{2,2})-\mathrm{Var}(\mathcal{C}_{2,4})|$")
     cbar6 = fig.colorbar(im6, ax=axes[1, 2], fraction=0.046, pad=0.03)
     cbar6.ax.tick_params(labelsize=6.8)
     cbar6.formatter.set_powerlimits((-2, 2))
@@ -121,7 +121,7 @@ def make_fig7(npz_path: Path, pdf_out: Path, png_out: Path | None = None) -> Non
     im7 = axes[1, 3].imshow(
         _tr(ac_e23), origin="lower", extent=extent_a, cmap="viridis", vmin=0.0, vmax=vmax_a, aspect="equal"
     )
-    axes[1, 3].set_title(r"(h) $|\mathrm{Var}_{\mathcal{C}_{2,3}}-\mathrm{Var}_{\mathcal{C}_{2,4}}|$")
+    axes[1, 3].set_title(r"(h) $|\mathrm{Var}(\mathcal{C}_{2,3})-\mathrm{Var}(\mathcal{C}_{2,4})|$")
     cbar7 = fig.colorbar(im7, ax=axes[1, 3], fraction=0.046, pad=0.03)
     cbar7.ax.tick_params(labelsize=6.8)
     cbar7.formatter.set_powerlimits((-2, 2))

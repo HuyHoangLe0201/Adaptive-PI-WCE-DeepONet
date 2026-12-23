@@ -181,9 +181,9 @@ def make_fig3_dwr(e12: dict, s16: dict) -> None:
     i2 = [dwr[r][s][q]["summary"]["I_NN_2"]["mean"] for r, s, q, _ in entries]
     ikt = [dwr[r][s][q]["summary"]["I_Kt"]["mean"] for r, s, q, _ in entries]
 
-    ax.bar(xe - bw, i1, bw, color=OKABE_SKY, label=r"$I_{\mathrm{NN}}^{(1)}$ (linear adjoint)")
-    ax.bar(xe, i2, bw, color=OKABE_VERM, label=r"$I_{\mathrm{NN}}^{(2)}$ (tangent + Hessian)")
-    ax.bar(xe + bw, ikt, bw, color=OKABE_GREEN, label=r"$I_{K_t}$ ($K_t$ shell)")
+    ax.bar(xe - bw, i1, bw, color=OKABE_SKY, label=r"$I_{\mathrm{NN}}^{(1)}$ (lin.)")
+    ax.bar(xe, i2, bw, color=OKABE_VERM, label=r"$I_{\mathrm{NN}}^{(2)}$ (quad.)")
+    ax.bar(xe + bw, ikt, bw, color=OKABE_GREEN, label=r"$I_{K_t}$ (shell)")
     ax.axhline(1.0, color=OKABE_GRAY, ls="--", lw=1.1, label="Exact ($I = 1$)")
     ax.axhline(0.0, color=OKABE_GRAY, ls=":", lw=0.8)
     for idx_i, v in enumerate(i1):
@@ -195,9 +195,9 @@ def make_fig3_dwr(e12: dict, s16: dict) -> None:
     ax.set_xticks(xe)
     ax.set_xticklabels([e[3] for e in entries], fontsize=7.6)
     ax.set_ylabel("3-seed DWR effectivity index")
-    ax.set_ylim(-5.55, 4.15)
+    ax.set_ylim(-5.55, 5.25)
     ax.set_title("(b) 3-seed Burgers Panel B DWR (2000 ep, Table 6B)")
-    ax.legend(loc="upper right", frameon=True, framealpha=0.95, fontsize=8.0, ncol=2)
+    ax.legend(loc="upper center", frameon=True, framealpha=0.95, fontsize=10.3, ncol=2, handletextpad=0.4, columnspacing=1.0)
 
     fig.tight_layout(rect=[0, 0.04, 1, 1])
     fig.savefig(FIG_DIR / "fig3_dwr_3way_audit.pdf")
@@ -267,7 +267,7 @@ def make_fig4_allencahn(m3: dict, s13: dict, s16: dict) -> None:
         ax.text(xp[i], v + e + 0.025, f"{v:.3f}", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=OKABE_NAVY, zorder=5)
 
     ax.set_xticks(xp)
-    ax.set_xticklabels([b[0] for b in bars_spec], fontsize=9.1)
+    ax.set_xticklabels([b[0] for b in bars_spec], fontsize=10.5)
     ax.set_ylabel(r"3-seed DWR effectivity on $Q_{\mathrm{st}}$")
     ax.set_ylim(0.0, 1.32)
     ax.set_title(r"(b) 3-seed $N_x=N_t=64$ $I_{K_t}$ & $P=1$ $I_P$ effectivity")
