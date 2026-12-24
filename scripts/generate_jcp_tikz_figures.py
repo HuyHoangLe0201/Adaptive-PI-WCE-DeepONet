@@ -185,11 +185,32 @@ def build_fig1() -> None:
 \draw[inkRule, line width=0.50pt] (82.5, 2.5) -- (82.5, 61.5);
 
 % ==================== PANEL a ====================
-\node[paneltitle] at (2.2, 61.0) {\ntag{a}$|\alpha|=0\;\perp\;|\alpha|\ge 1$};
+\node[paneltitle] at (2.2, 61.2) {\ntag{a}Mode-zero-unweighted compressive calibration};
 
 % Top synced track: base-flow profile u_0(x)
 \begin{axis}[
-  at={(5.5mm,36.8mm)}, anchor=south west, width=72.5mm, height=20.0mm,
+  at={(5.5mm,38.2mm)}, anchor=south west, width=72.5mm, height=19.0mm,
+  scale only axis=true,
+  xmin=0, xmax=1, ymin=0, ymax=1.18,
+  ticks=none,
+  axis lines=left,
+  axis line style={inkRule, line width=0.50pt, -},
+  axis background/.style={fill=white},
+  clip=true,
+]
+  \fill[black!6] (axis cs:0.39,0) rectangle (axis cs:0.65,1.18);
+  \addplot[inkDark, line width=1.15pt] table[x=x, y=u]{data/fig1_burgers_profile.dat};
+  \node[font=\fontsize{5.8}{6.4}\selectfont, text=black, anchor=north, align=center]
+    at (axis cs:0.195,1.15) {Expansion\\$\nabla\!\cdot\!\mathbf{F}'>0$};
+  \node[font=\fontsize{5.8}{6.4}\selectfont, text=black, anchor=north, align=center]
+    at (axis cs:0.520,1.15) {Compression\\$(-\nabla\!\cdot\!\mathbf{F}')_+>0$};
+  \node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=west]
+    at (axis cs:0.70,0.44) {$\hat{u}_{\mathbf{0}}(x)$};
+\end{axis}
+
+% Middle synced track: rationally-saturated weight w_comp(x) vs w_0 = 1
+\begin{axis}[
+  at={(5.5mm,22.8mm)}, anchor=south west, width=72.5mm, height=13.4mm,
   scale only axis=true,
   xmin=0, xmax=1, ymin=0, ymax=1.08,
   ticks=none,
@@ -199,61 +220,40 @@ def build_fig1() -> None:
   clip=true,
 ]
   \fill[black!6] (axis cs:0.39,0) rectangle (axis cs:0.65,1.08);
-  \addplot[inkDark, line width=1.15pt] table[x=x, y=u]{data/fig1_burgers_profile.dat};
-  \node[font=\fontsize{6.0}{6.6}\selectfont, text=black, anchor=north]
-    at (axis cs:0.195,1.04) {$\nabla\!\cdot\!\mathbf{F}'>0$};
-  \node[font=\fontsize{6.0}{6.6}\selectfont, text=black, anchor=north]
-    at (axis cs:0.520,1.04) {$(-\nabla\!\cdot\!\mathbf{F}')_+>0$};
-  \node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=west]
-    at (axis cs:0.70,0.40) {$\hat{u}_{\mathbf{0}}(x)$};
-\end{axis}
-
-% Middle synced track: rationally-saturated weight w_comp(x) vs w_0 = 1
-\begin{axis}[
-  at={(5.5mm,21.4mm)}, anchor=south west, width=72.5mm, height=13.4mm,
-  scale only axis=true,
-  xmin=0, xmax=1, ymin=0, ymax=1.06,
-  ticks=none,
-  axis lines=left,
-  axis line style={inkRule, line width=0.50pt, -},
-  axis background/.style={fill=white},
-  clip=true,
-]
-  \fill[black!6] (axis cs:0.39,0) rectangle (axis cs:0.65,1.06);
   \draw[inkMid, dashed, line width=0.80pt] (axis cs:0.0,0.10) -- (axis cs:1.0,0.10);
   \addplot[inkBlue, line width=1.15pt] table[x=x, y=w]{data/fig1_weight_profile.dat};
-  \node[font=\fontsize{6.0}{6.4}\selectfont, text=black, anchor=south west, inner sep=0pt]
-    at (axis cs:0.68,0.88) {$w_{\mathrm{comp}}(x)$};
+  \node[font=\fontsize{6.0}{6.4}\selectfont, text=black, anchor=west, inner sep=0pt]
+    at (axis cs:0.67,0.84) {$w_{\mathrm{comp}}(x)$};
   \node[font=\fontsize{6.0}{6.4}\selectfont, text=black, anchor=south west]
-    at (axis cs:0.74,0.14) {$w_{\mathbf{0}}\equiv 1$};
+    at (axis cs:0.73,0.15) {$w_{\mathbf{0}}\equiv 1$};
 \end{axis}
-\node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=north] at (33.5, 20.6) {$x\in\mathbb{T}_L^d$};
+\node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=north] at (33.5, 22.0) {$x\in\mathbb{T}_L^d$};
 
-% Type-safe downward operator arrows (open canvas, zero boxes)
+% Downward connector arrows into two decoupled columns
 \draw[-{Stealth[length=1.9mm,width=1.3mm]}, inkMid, line width=0.75pt]
-  (19.5, 21.4) -- (19.5, 15.8);
+  (20.0, 22.8) -- (20.0, 16.4);
 \draw[-{Stealth[length=1.9mm,width=1.3mm]}, inkBlue, line width=0.85pt]
-  (43.2, 21.4) to[out=-65, in=115] (55.0, 15.8);
+  (43.2, 22.8) to[out=-65, in=115] (58.0, 16.4);
 
-% Open-canvas symbolic maps with left vertical accent hairlines (no card frames)
-\draw[inkMid, line width=0.85pt] (5.5, 3.6) -- (5.5, 14.8);
-\node[font=\fontsize{6.3}{7.4}\selectfont, text=black, anchor=west, align=left]
-  at (7.4, 9.2) {$|\alpha|=0 \;\mapsto\; w\equiv 1$\\[1.2mm]$\int_{\mathbb{T}_L^d}\!\hat{u}_{\mathbf{0}}\,\mathrm{d}x = \mathrm{const}$};
+% Stage 3: two clean top-ruled decoupled columns
+\draw[inkMid, line width=1.10pt] (5.5, 15.6) -- (38.5, 15.6);
+\node[font=\fontsize{6.0}{7.2}\selectfont, text=black, anchor=north west, align=left]
+  at (6.0, 14.4) {\textbf{Mean} ($|\alpha|=0$)\\$w_{\mathbf{0}}\equiv 1$ (unweighted)\\$\Rightarrow$ unbiased $\hat{u}_{\mathbf{0}}$};
 
-\draw[inkBlue, line width=0.85pt] (43.5, 3.6) -- (43.5, 14.8);
-\node[font=\fontsize{6.3}{7.4}\selectfont, text=black, anchor=west, align=left]
-  at (45.4, 9.2) {$|\alpha|\ge 1 \;\mapsto\; \mathrm{sg}(w_{\mathrm{comp}}),\;\mathcal{L}_{\mathrm{eng}}$\\[1.2mm]$\Rightarrow\; B_{\mathrm{norm}}\to 0,\; e_{\mathrm{var}}\downarrow$};
+\draw[inkBlue, line width=1.10pt] (42.0, 15.6) -- (78.5, 15.6);
+\node[font=\fontsize{6.0}{7.2}\selectfont, text=black, anchor=north west, align=left]
+  at (42.5, 14.4) {\textbf{Stochastic} ($|\alpha|\ge 1$)\\$\mathrm{sg}(w_{\mathrm{comp}}) + \mathcal{L}_{\mathrm{eng}}$\\$\Rightarrow B_{\mathrm{norm}}\!\to\!0,\; e_{\mathrm{var}}\!\downarrow$};
 
 % ==================== PANEL b ====================
-\node[paneltitle] at (85.0, 61.0) {\ntag{b}$\mathcal{J}_{\mathrm{ref}}=\bigsqcup_S\mathcal{J}_S$};
+\node[paneltitle] at (85.0, 61.2) {\ntag{b}Three-way DWR partition \& adaptive selection};
 
-% 4 disjoint index shells (origin at gx=95.5, gy=24.2)
-\def\gx{95.5}
+% 4 disjoint index shells (origin at gx=96.0, gy=24.2)
+\def\gx{96.0}
 \def\gy{24.2}
-\def\wact{40.5}
-\def\wkt{24.2}
-\def\hact{17.6}
-\def\hp{14.4}
+\def\wact{39.5}
+\def\wkt{24.5}
+\def\hact{17.4}
+\def\hp{14.0}
 
 \fill[inkBlue] (\gx, \gy) rectangle ({\gx+\wact}, {\gy+\hact});
 \fill[black!10] ({\gx+\wact}, \gy) rectangle ({\gx+\wact+\wkt}, {\gy+\hact});
@@ -274,41 +274,41 @@ def build_fig1() -> None:
 % Axis labels and cut marks
 \node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=north] at ({\gx+\wact}, {\gy-0.6}) {$K_t$};
 \node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=east]  at ({\gx-0.8}, {\gy+\hact}) {$P$};
-\node[font=\fontsize{6.4}{6.8}\selectfont, text=black, anchor=north] at ({\gx+0.5*(\wact+\wkt)}, {\gy-2.6})
-  {$K_t \to K_t^{\mathrm{ref}}$};
-\node[font=\fontsize{6.4}{6.8}\selectfont, text=black, rotate=90, anchor=south] at ({\gx-4.4}, {\gy+0.5*(\hact+\hp)})
-  {$P \to P^{\mathrm{ref}}$};
+\node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=north] at ({\gx+0.5*(\wact+\wkt)}, {\gy-2.8})
+  {Temporal modes $K_t \to K_t^{\mathrm{ref}}$};
+\node[font=\fontsize{6.2}{6.6}\selectfont, text=black, rotate=90, anchor=south] at ({\gx-4.4}, {\gy+0.5*(\hact+\hp)})
+  {Chaos order $P \to P^{\mathrm{ref}}$};
 
-% Pure-math shell labels
-\node[font=\fontsize{6.0}{7.2}\selectfont, text=white, align=center]
+% Semantic shell labels
+\node[font=\fontsize{5.9}{7.1}\selectfont, text=white, align=center]
   at ({\gx+0.5*\wact}, {\gy+0.5*\hact})
-  {$\mathcal{J}_{\mathrm{act}}\;(\hat{u}_\alpha\neq 0)$\\$(z_{\mathrm{act}},\tilde{e}_{\mathrm{NN}})$\\$\eta_{\mathrm{NN}}^{(2)}=\eta_{\mathrm{NN}}^{(1)}+Q(\tilde{e}_{\mathrm{NN}})+\eta_{\mathrm{NN}}^{\mathrm{hess}}$};
-\node[font=\fontsize{6.0}{7.0}\selectfont, text=black, align=center]
+  {\textbf{Active} $\mathcal{J}_{\mathrm{act}}\;(\hat{u}_\alpha\neq 0)$\\Neural error $\eta_{\mathrm{NN}}^{(2)}$\\$\eta_{\mathrm{NN}}^{(1)}+Q(\tilde{e}_{\mathrm{NN}})+\eta_{\mathrm{NN}}^{\mathrm{hess}}$};
+\node[font=\fontsize{5.9}{7.0}\selectfont, text=black, align=center]
   at ({\gx+\wact+0.5*\wkt}, {\gy+0.5*\hact})
-  {$\mathcal{J}_{\Delta K_t}$\\$\tilde{e}_{\Delta K_t}$\\$\eta_{K_t}^{\mathrm{net}}=Q(\tilde{e}_{\Delta K_t})+\eta_{K_t}^{\mathrm{fb}}$};
-\node[font=\fontsize{6.0}{7.0}\selectfont, text=black, align=center]
+  {\textbf{Temporal} $\mathcal{J}_{\Delta K_t}$\\$\eta_{K_t}^{\mathrm{net}}=Q(\tilde{e}_{\Delta K_t})+\eta_{K_t}^{\mathrm{fb}}$};
+\node[font=\fontsize{5.9}{7.0}\selectfont, text=black, align=center]
   at ({\gx+0.5*\wact}, {\gy+\hact+0.5*\hp})
-  {$\mathcal{J}_{\Delta P}$\\$\tilde{e}_{\Delta P},\;\eta_P^{\mathrm{net}}=Q(\tilde{e}_{\Delta P})+\eta_P^{\mathrm{fb}}$};
-\node[font=\fontsize{6.0}{6.8}\selectfont, text=black, align=center]
+  {\textbf{Chaos order} $\mathcal{J}_{\Delta P}$\\$\eta_P^{\mathrm{net}}=Q(\tilde{e}_{\Delta P})+\eta_P^{\mathrm{fb}}$};
+\node[font=\fontsize{5.9}{6.8}\selectfont, text=black, align=center]
   at ({\gx+\wact+0.5*\wkt}, {\gy+\hact+0.5*\hp})
-  {$\mathcal{J}_{\mathrm{corner}}$\\$\eta_{\mathrm{corner}}^{\mathrm{net}}$};
+  {\textbf{Corner} $\mathcal{J}_{\mathrm{corner}}$\\$\eta_{\mathrm{corner}}^{\mathrm{net}}$};
 
-% Back-reaction curved arrows + borderless white-halo math badge
+% Back-reaction curved arrows + borderless white-halo label
 \draw[-{Stealth[length=2.0mm,width=1.4mm]}, inkRust, line width=0.95pt]
-  ({\gx+\wact+2.8}, {\gy+\hact-2.2}) to[out=145, in=35] ({\gx+\wact-3.5}, {\gy+\hact-2.2});
+  ({\gx+\wact+2.6}, {\gy+\hact-2.2}) to[out=145, in=35] ({\gx+\wact-3.5}, {\gy+\hact-2.2});
 \draw[-{Stealth[length=2.0mm,width=1.4mm]}, inkRust, line width=0.95pt]
-  ({\gx+3.6}, {\gy+\hact+2.6}) to[out=-135, in=135] ({\gx+3.6}, {\gy+\hact-3.0});
-\node[fill=white, fill opacity=0.92, text opacity=1, inner sep=0.9pt,
-      font=\fontsize{6.2}{6.6}\selectfont, text=black]
-  at ({\gx+\wact}, {\gy+\hact+2.4}) {$\eta_S^{\mathrm{fb}}$};
+  ({\gx+3.4}, {\gy+\hact+2.5}) to[out=-135, in=135] ({\gx+3.4}, {\gy+\hact-2.8});
+\node[fill=white, fill opacity=0.94, text opacity=1, inner sep=0.8pt,
+      font=\fontsize{5.8}{6.2}\selectfont, text=black]
+  at ({\gx+\wact}, {\gy+\hact+2.2}) {back-reaction $\eta_S^{\mathrm{fb}}$};
 
-% Open-canvas vector underbrace + symbolic Algorithm 1 rule (zero enclosing box)
+% Open-canvas vector underbrace + explicit Algorithm 1 decision & gates
 \draw[decorate, decoration={brace, mirror, amplitude=3.2pt}, inkDark, line width=0.70pt]
-  (95.5, 17.6) -- (160.2, 17.6);
-\node[font=\fontsize{6.3}{6.9}\selectfont, text=black, anchor=center]
-  at (127.85, 12.2) {$\mathrm{Alg.\,1:}\;\; a^* = \arg\max\bigl\{|\eta_{\mathrm{NN}}^{(2)}|,\;|\eta_{K_t}^{\mathrm{net}}|,\;|\eta_P^{\mathrm{net}}|,\;|\eta_{\mathrm{corner}}^{\mathrm{net}}|\bigr\}$};
-\node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=center]
-  at (127.85, 6.2) {$\{\rho_{\mathrm{lin}},\;\kappa_S,\;\langle D_{2,2}\rangle > \tau_{\mathrm{cl}}\}$};
+  (96.0, 17.4) -- (160.0, 17.4);
+\node[font=\fontsize{6.2}{6.8}\selectfont, text=black, anchor=center]
+  at (128.0, 11.8) {\textbf{Alg.\,1:}\;\;$a^* = \arg\max\bigl\{|\eta_{\mathrm{NN}}^{(2)}|,\,|\eta_{K_t}^{\mathrm{net}}|,\,|\eta_P^{\mathrm{net}}|,\,|\eta_{\mathrm{corner}}^{\mathrm{net}}|\bigr\}$};
+\node[font=\fontsize{5.9}{6.4}\selectfont, text=black, anchor=center]
+  at (128.0, 5.6) {Gates:\; $\rho_{\mathrm{lin}}$ (linearity),\; $\kappa_S$ (shell),\; $\langle D_{2,2}\rangle > \tau_{\mathrm{cl}}$ (closure)};
 """ + _FOOTER
     (OUT_DIR / "fig1_method_schematic.tex").write_text(tex, encoding="utf-8")
 
