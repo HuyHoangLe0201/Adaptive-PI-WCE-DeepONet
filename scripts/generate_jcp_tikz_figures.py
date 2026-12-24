@@ -7,7 +7,7 @@ Outputs:
   paper/figures_tex/data/fig7_panel_[a-h].png and fig7_cb_[a-h].png (300-DPI borderless raster layers)
 
 Width standard: jcp_full = 165.1 mm (1:1 physical width for Elsevier cas-sc / JCP).
-Typography: mathptmx (Times text + math), pure black labels, Okabe-Ito colorblind-safe palette.
+Typography: mathptmx (Times text + math), pure black labels, minimalist monochrome + 2 muted editorial accents.
 """
 
 from __future__ import annotations
@@ -87,20 +87,13 @@ def _preamble(height_mm: float, width_mm: float = 165.1, extra_pgf: str = "") ->
 \DeclareMathSizes{{5.6}}{{5.6}}{{5.5}}{{5.5}}
 \DeclareMathSizes{{5.5}}{{5.5}}{{5.5}}{{5.5}}
 
-% Okabe-Ito colorblind-safe palette
-\definecolor{{jcpNavy}}{{HTML}}{{003F5C}}
-\definecolor{{jcpBlue}}{{HTML}}{{0072B2}}
-\definecolor{{jcpSky}}{{HTML}}{{56B4E9}}
-\definecolor{{jcpVerm}}{{HTML}}{{D55E00}}
-\definecolor{{jcpAmber}}{{HTML}}{{E69F00}}
-\definecolor{{jcpGreen}}{{HTML}}{{009E73}}
-\definecolor{{jcpPurple}}{{HTML}}{{CC79A7}}
-\definecolor{{jcpGray}}{{HTML}}{{4D4D4D}}
-\definecolor{{jcpLight}}{{HTML}}{{F6F8FA}}
-\definecolor{{jcpBlueBg}}{{HTML}}{{EEF5F9}}
-\definecolor{{jcpVermBg}}{{HTML}}{{FFF4EB}}
-\definecolor{{jcpGreenBg}}{{HTML}}{{EFFAF5}}
-\definecolor{{jcpRule}}{{HTML}}{{CBD5E1}}
+% Minimalist structured palette (monochrome hierarchy + 2 muted editorial accents)
+\definecolor{{inkDark}}{{HTML}}{{2B2B2B}}
+\definecolor{{inkMid}}{{HTML}}{{6E6E6E}}
+\definecolor{{inkLight}}{{HTML}}{{B0B0B0}}
+\definecolor{{inkRule}}{{HTML}}{{D4D7DC}}
+\definecolor{{inkBlue}}{{HTML}}{{1D4E89}}
+\definecolor{{inkRust}}{{HTML}}{{9E3B2B}}
 
 \pgfplotsset{{
   jcpaxis/.style={{
@@ -189,7 +182,7 @@ def build_fig1() -> None:
 
     tex = _preamble(H) + r"""
 % Subtle center hairline divider
-\draw[jcpRule, line width=0.50pt] (82.5, 2.5) -- (82.5, 61.5);
+\draw[inkRule, line width=0.50pt] (82.5, 2.5) -- (82.5, 61.5);
 
 % ==================== PANEL a ====================
 \node[paneltitle] at (2.2, 61.0) {\ntag{a}$|\alpha|=0\;\perp\;|\alpha|\ge 1$};
@@ -201,13 +194,12 @@ def build_fig1() -> None:
   xmin=0, xmax=1, ymin=0, ymax=1.08,
   ticks=none,
   axis lines=left,
-  axis line style={jcpRule, line width=0.55pt, -},
+  axis line style={inkRule, line width=0.50pt, -},
   axis background/.style={fill=white},
   clip=true,
 ]
-  \fill[jcpGreen, fill opacity=0.11] (axis cs:0.04,0) rectangle (axis cs:0.35,1.08);
-  \fill[jcpVerm, fill opacity=0.13]  (axis cs:0.39,0) rectangle (axis cs:0.65,1.08);
-  \addplot[jcpNavy, line width=1.20pt] table[x=x, y=u]{data/fig1_burgers_profile.dat};
+  \fill[black!6] (axis cs:0.39,0) rectangle (axis cs:0.65,1.08);
+  \addplot[inkDark, line width=1.15pt] table[x=x, y=u]{data/fig1_burgers_profile.dat};
   \node[font=\fontsize{6.0}{6.6}\selectfont, text=black, anchor=north]
     at (axis cs:0.195,1.04) {$\nabla\!\cdot\!\mathbf{F}'>0$};
   \node[font=\fontsize{6.0}{6.6}\selectfont, text=black, anchor=north]
@@ -223,14 +215,13 @@ def build_fig1() -> None:
   xmin=0, xmax=1, ymin=0, ymax=1.06,
   ticks=none,
   axis lines=left,
-  axis line style={jcpRule, line width=0.55pt, -},
+  axis line style={inkRule, line width=0.50pt, -},
   axis background/.style={fill=white},
   clip=true,
 ]
-  \fill[jcpGreen, fill opacity=0.11] (axis cs:0.04,0) rectangle (axis cs:0.35,1.06);
-  \fill[jcpVerm, fill opacity=0.13]  (axis cs:0.39,0) rectangle (axis cs:0.65,1.06);
-  \draw[jcpBlue, dashed, line width=0.90pt] (axis cs:0.0,0.10) -- (axis cs:1.0,0.10);
-  \addplot[jcpVerm, line width=1.18pt] table[x=x, y=w]{data/fig1_weight_profile.dat};
+  \fill[black!6] (axis cs:0.39,0) rectangle (axis cs:0.65,1.06);
+  \draw[inkMid, dashed, line width=0.80pt] (axis cs:0.0,0.10) -- (axis cs:1.0,0.10);
+  \addplot[inkBlue, line width=1.15pt] table[x=x, y=w]{data/fig1_weight_profile.dat};
   \node[font=\fontsize{6.0}{6.4}\selectfont, text=black, anchor=south west, inner sep=0pt]
     at (axis cs:0.68,0.88) {$w_{\mathrm{comp}}(x)$};
   \node[font=\fontsize{6.0}{6.4}\selectfont, text=black, anchor=south west]
@@ -239,17 +230,17 @@ def build_fig1() -> None:
 \node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=north] at (33.5, 20.6) {$x\in\mathbb{T}_L^d$};
 
 % Type-safe downward operator arrows (open canvas, zero boxes)
-\draw[-{Stealth[length=1.9mm,width=1.3mm]}, jcpBlue, line width=0.80pt]
+\draw[-{Stealth[length=1.9mm,width=1.3mm]}, inkMid, line width=0.75pt]
   (19.5, 21.4) -- (19.5, 15.8);
-\draw[-{Stealth[length=1.9mm,width=1.3mm]}, jcpVerm, line width=0.85pt]
+\draw[-{Stealth[length=1.9mm,width=1.3mm]}, inkBlue, line width=0.85pt]
   (43.2, 21.4) to[out=-65, in=115] (55.0, 15.8);
 
 % Open-canvas symbolic maps with left vertical accent hairlines (no card frames)
-\draw[jcpBlue, line width=1.15pt] (5.5, 3.6) -- (5.5, 14.8);
+\draw[inkMid, line width=0.85pt] (5.5, 3.6) -- (5.5, 14.8);
 \node[font=\fontsize{6.3}{7.4}\selectfont, text=black, anchor=west, align=left]
   at (7.4, 9.2) {$|\alpha|=0 \;\mapsto\; w\equiv 1$\\[1.2mm]$\int_{\mathbb{T}_L^d}\!\hat{u}_{\mathbf{0}}\,\mathrm{d}x = \mathrm{const}$};
 
-\draw[jcpVerm, line width=1.15pt] (43.5, 3.6) -- (43.5, 14.8);
+\draw[inkBlue, line width=0.85pt] (43.5, 3.6) -- (43.5, 14.8);
 \node[font=\fontsize{6.3}{7.4}\selectfont, text=black, anchor=west, align=left]
   at (45.4, 9.2) {$|\alpha|\ge 1 \;\mapsto\; \mathrm{sg}(w_{\mathrm{comp}}),\;\mathcal{L}_{\mathrm{eng}}$\\[1.2mm]$\Rightarrow\; B_{\mathrm{norm}}\to 0,\; e_{\mathrm{var}}\downarrow$};
 
@@ -264,14 +255,15 @@ def build_fig1() -> None:
 \def\hact{17.6}
 \def\hp{14.4}
 
-\fill[jcpNavy] (\gx, \gy) rectangle ({\gx+\wact}, {\gy+\hact});
-\fill[jcpSky, fill opacity=0.36] ({\gx+\wact}, \gy) rectangle ({\gx+\wact+\wkt}, {\gy+\hact});
-\fill[jcpAmber, fill opacity=0.32] (\gx, {\gy+\hact}) rectangle ({\gx+\wact}, {\gy+\hact+\hp});
-\fill[black!10] ({\gx+\wact}, {\gy+\hact}) rectangle ({\gx+\wact+\wkt}, {\gy+\hact+\hp});
+\fill[inkBlue] (\gx, \gy) rectangle ({\gx+\wact}, {\gy+\hact});
+\fill[black!10] ({\gx+\wact}, \gy) rectangle ({\gx+\wact+\wkt}, {\gy+\hact});
+\fill[black!5] (\gx, {\gy+\hact}) rectangle ({\gx+\wact}, {\gy+\hact+\hp});
+\fill[white] ({\gx+\wact}, {\gy+\hact}) rectangle ({\gx+\wact+\wkt}, {\gy+\hact+\hp});
 
-% Crisp white interior shell dividers
-\draw[white, line width=1.1pt] ({\gx+\wact}, \gy) -- ({\gx+\wact}, {\gy+\hact+\hp});
-\draw[white, line width=1.1pt] (\gx, {\gy+\hact}) -- ({\gx+\wact+\wkt}, {\gy+\hact});
+% Crisp structural interior & outer hairlines
+\draw[inkMid, line width=0.50pt] (\gx, \gy) rectangle ({\gx+\wact+\wkt}, {\gy+\hact+\hp});
+\draw[inkMid, line width=0.50pt] ({\gx+\wact}, \gy) -- ({\gx+\wact}, {\gy+\hact+\hp});
+\draw[inkMid, line width=0.50pt] (\gx, {\gy+\hact}) -- ({\gx+\wact+\wkt}, {\gy+\hact});
 
 % Coordinate axes
 \draw[-{Stealth[length=2.1mm,width=1.4mm]}, black!88, line width=0.72pt]
@@ -302,16 +294,16 @@ def build_fig1() -> None:
   {$\mathcal{J}_{\mathrm{corner}}$\\$\eta_{\mathrm{corner}}^{\mathrm{net}}$};
 
 % Back-reaction curved arrows + borderless white-halo math badge
-\draw[-{Stealth[length=2.0mm,width=1.4mm]}, jcpVerm, line width=1.05pt]
+\draw[-{Stealth[length=2.0mm,width=1.4mm]}, inkRust, line width=0.95pt]
   ({\gx+\wact+2.8}, {\gy+\hact-2.2}) to[out=145, in=35] ({\gx+\wact-3.5}, {\gy+\hact-2.2});
-\draw[-{Stealth[length=2.0mm,width=1.4mm]}, jcpVerm, line width=1.05pt]
+\draw[-{Stealth[length=2.0mm,width=1.4mm]}, inkRust, line width=0.95pt]
   ({\gx+3.6}, {\gy+\hact+2.6}) to[out=-135, in=135] ({\gx+3.6}, {\gy+\hact-3.0});
 \node[fill=white, fill opacity=0.92, text opacity=1, inner sep=0.9pt,
       font=\fontsize{6.2}{6.6}\selectfont, text=black]
   at ({\gx+\wact}, {\gy+\hact+2.4}) {$\eta_S^{\mathrm{fb}}$};
 
 % Open-canvas vector underbrace + symbolic Algorithm 1 rule (zero enclosing box)
-\draw[decorate, decoration={brace, mirror, amplitude=3.2pt}, jcpNavy, line width=0.75pt]
+\draw[decorate, decoration={brace, mirror, amplitude=3.2pt}, inkDark, line width=0.70pt]
   (95.5, 17.6) -- (160.2, 17.6);
 \node[font=\fontsize{6.3}{6.9}\selectfont, text=black, anchor=center]
   at (127.85, 12.2) {$\mathrm{Alg.\,1:}\;\; a^* = \arg\max\bigl\{|\eta_{\mathrm{NN}}^{(2)}|,\;|\eta_{K_t}^{\mathrm{net}}|,\;|\eta_P^{\mathrm{net}}|,\;|\eta_{\mathrm{corner}}^{\mathrm{net}}|\bigr\}$};
@@ -396,8 +388,8 @@ def build_fig2() -> None:
 % ==================== PANEL a (synced dual-track, zero dual-y-axis collision) ====================
 \node[paneltitle] at (2.0, 61.2) {{\ntag{{a}}$w_{{\mathbf{{0}}}}\neq 1$ ($e_{{\mathrm{{var}}}},\,B_{{\mathrm{{norm}}}}$)}};
 \node[keytxt] at (43.5, 56.8) {{%
-  \tikz[baseline=-0.35ex]{{\draw[jcpBlue,line width=0.8pt] (0,0)--(3.2mm,0);\fill[jcpBlue,draw=white,line width=0.25pt] (1.6mm,0) circle[radius=0.72mm];}} Int ($\nu=0.04,\sigma=0.15$)\hspace{{3.4mm}}%
-  \tikz[baseline=-0.35ex]{{\draw[jcpVerm,dashed,line width=0.8pt] (0,0)--(3.2mm,0);\fill[jcpVerm,draw=white,line width=0.25pt] (1.6mm,0) ++(-0.62mm,-0.62mm) rectangle +(1.24mm,1.24mm);}} Bnd ($\nu=0.02,\sigma=0.20$)%
+  \tikz[baseline=-0.35ex]{{\draw[inkBlue,line width=0.85pt] (0,0)--(3.2mm,0);\fill[inkBlue,draw=white,line width=0.25pt] (1.6mm,0) circle[radius=0.72mm];}} Int ($\nu=0.04,\sigma=0.15$)\hspace{{3.4mm}}%
+  \tikz[baseline=-0.35ex]{{\draw[inkRust,dashed,line width=0.85pt] (0,0)--(3.2mm,0);\draw[inkRust,fill=white,line width=0.85pt] (1.6mm,0) ++(-0.62mm,-0.62mm) rectangle +(1.24mm,1.24mm);}} Bnd ($\nu=0.02,\sigma=0.20$)%
 }};
 
 % Upper synced track: variance error e_var
@@ -415,16 +407,16 @@ def build_fig2() -> None:
   error bars/error bar style={{black!78, line width=0.45pt}},
   error bars/error mark options={{rotate=90, mark size=1.2pt, line width=0.45pt}},
 ]
-  \fill[jcpGreen, fill opacity=0.08] (axis cs:3.55,0.18) rectangle (axis cs:4.45,0.64);
+  \fill[black!5] (axis cs:3.55,0.18) rectangle (axis cs:4.45,0.64);
 {stems_a_top}
-  \addplot[jcpBlue, draw opacity=0.42, line width=0.75pt, forget plot] table[x=x, y=ev_id]{{data/fig2a.dat}};
-  \addplot[jcpVerm, dashed, draw opacity=0.48, line width=0.75pt, forget plot] table[x=x, y=ev_od]{{data/fig2a.dat}};
+  \addplot[inkBlue, draw opacity=0.45, line width=0.75pt, forget plot] table[x=x, y=ev_id]{{data/fig2a.dat}};
+  \addplot[inkRust, dashed, draw opacity=0.55, line width=0.75pt, forget plot] table[x=x, y=ev_od]{{data/fig2a.dat}};
   \addplot[only marks, mark=*, mark size=1.95pt,
-           mark options={{fill=jcpBlue, draw=white, line width=0.35pt}},
+           mark options={{fill=inkBlue, draw=white, line width=0.35pt}},
            error bars/.cd, y dir=both, y explicit]
     table[x=x, y=ev_id, y error=ev_id_s]{{data/fig2a.dat}};
   \addplot[only marks, mark=square*, mark size=1.80pt,
-           mark options={{fill=jcpVerm, draw=white, line width=0.35pt}},
+           mark options={{fill=white, draw=inkRust, line width=0.90pt}},
            error bars/.cd, y dir=both, y explicit]
     table[x=x, y=ev_od, y error=ev_od_s]{{data/fig2a.dat}};
   \node[font=\fontsize{{5.8}}{{6.1}}\selectfont, text=black, anchor=south] at (axis cs:4,{ev_od[4]+ev_od_s[4]+0.020:.4f}) {{{ev_od[4]:.3f}}};
@@ -442,27 +434,27 @@ def build_fig2() -> None:
   yticklabels={{$-0.24$,$-0.12$,$0.00$}},
   xtick={{0,1,2,3,4}},
   xticklabels={{Unif,RAD,Uns.\\$\nabla$,Signed,S+Eng}},
-  xticklabel style={{font=\fontsize{{6.0}}{{6.6}}\selectfont, text=black, align=center}},
+  xticklabel style={{font=\fontsize{{6.0}}{{6.8}}\selectfont, text=black, align=center}},
   ylabel={{$B_{{\mathrm{{norm}}}}$}},
 ]
-  \fill[jcpGreen, fill opacity=0.08] (axis cs:3.55,-0.26) rectangle (axis cs:4.45,0.055);
-  \draw[jcpGray, densely dotted, line width=0.60pt] (axis cs:-0.55,0) -- (axis cs:4.55,0);
+  \fill[black!5] (axis cs:3.55,-0.26) rectangle (axis cs:4.45,0.055);
+  \draw[inkMid, densely dotted, line width=0.55pt] (axis cs:-0.55,0) -- (axis cs:4.55,0);
   \node[font=\fontsize{{5.8}}{{6.1}}\selectfont, text=black, anchor=south west, inner sep=0.4pt]
     at (axis cs:-0.48,0.009) {{$B_{{\mathrm{{norm}}}}=0$}};
 {stems_a_bot}
-  \addplot[jcpBlue, line width=0.95pt, mark=*, mark size=1.75pt,
-           mark options={{fill=jcpBlue, draw=white, line width=0.32pt}}]
+  \addplot[inkBlue, line width=0.95pt, mark=*, mark size=1.75pt,
+           mark options={{fill=inkBlue, draw=white, line width=0.32pt}}]
     table[x=x, y=bn_id]{{data/fig2a.dat}};
-  \addplot[jcpVerm, dashed, line width=0.95pt, mark=square*, mark size=1.60pt,
-           mark options={{fill=jcpVerm, draw=white, line width=0.32pt}}]
+  \addplot[inkRust, dashed, line width=0.95pt, mark=square*, mark size=1.60pt,
+           mark options={{fill=white, draw=inkRust, line width=0.90pt}}]
     table[x=x, y=bn_od]{{data/fig2a.dat}};
 \end{{axis}}
 
 % ==================== PANEL b (paired vertical dumbbell chart) ====================
 \node[paneltitle] at (85.0, 61.2) {{\ntag{{b}}$w_{{\mathbf{{0}}}}\equiv 1$ (Panel B, $e_{{\mathrm{{var}}}}$)}};
 \node[keytxt] at (127.0, 56.8) {{%
-  \tikz[baseline=-0.35ex]{{\fill[jcpBlue,draw=white,line width=0.25pt] (0,0) circle[radius=0.72mm];}} Int ($\nu=0.04,\sigma=0.15$)\hspace{{3.4mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpVerm,draw=white,line width=0.25pt] (-0.62mm,-0.62mm) rectangle (0.62mm,0.62mm);}} Bnd ($\nu=0.02,\sigma=0.20$)%
+  \tikz[baseline=-0.35ex]{{\draw[inkBlue,line width=0.85pt] (0,0)--(3.2mm,0);\fill[inkBlue,draw=white,line width=0.25pt] (1.6mm,0) circle[radius=0.72mm];}} Int ($\nu=0.04,\sigma=0.15$)\hspace{{3.4mm}}%
+  \tikz[baseline=-0.35ex]{{\draw[inkRust,dashed,line width=0.85pt] (0,0)--(3.2mm,0);\draw[inkRust,fill=white,line width=0.85pt] (1.6mm,0) ++(-0.62mm,-0.62mm) rectangle +(1.24mm,1.24mm);}} Bnd ($\nu=0.02,\sigma=0.20$)%
 }};
 
 \begin{{axis}}[
@@ -474,21 +466,21 @@ def build_fig2() -> None:
   ytick={{0.2,0.3,0.4,0.5,0.6}},
   xtick={{0,1,2,3,4,5,6}},
   xticklabels={{Unif,RBA,RAD,SA-P,Uns.\\$\nabla$,Signed,S+Eng}},
-  xticklabel style={{font=\fontsize{{5.9}}{{6.5}}\selectfont, text=black, align=center}},
+  xticklabel style={{font=\fontsize{{5.9}}{{6.7}}\selectfont, text=black, align=center}},
   ylabel={{$e_{{\mathrm{{var}}}}$}},
   error bars/error bar style={{black!78, line width=0.45pt}},
   error bars/error mark options={{rotate=90, mark size=1.2pt, line width=0.45pt}},
 ]
-  \fill[jcpGreen, fill opacity=0.08] (axis cs:5.55,0.18) rectangle (axis cs:6.45,0.65);
+  \fill[black!5] (axis cs:5.55,0.18) rectangle (axis cs:6.45,0.65);
 {stems_b}
-  \addplot[jcpBlue, draw opacity=0.38, line width=0.70pt, forget plot] table[x=x, y=ev_id]{{data/fig2b.dat}};
-  \addplot[jcpVerm, dashed, draw opacity=0.42, line width=0.70pt, forget plot] table[x=x, y=ev_od]{{data/fig2b.dat}};
+  \addplot[inkBlue, draw opacity=0.42, line width=0.70pt, forget plot] table[x=x, y=ev_id]{{data/fig2b.dat}};
+  \addplot[inkRust, dashed, draw opacity=0.50, line width=0.70pt, forget plot] table[x=x, y=ev_od]{{data/fig2b.dat}};
   \addplot[only marks, mark=*, mark size=2.05pt,
-           mark options={{fill=jcpBlue, draw=white, line width=0.35pt}},
+           mark options={{fill=inkBlue, draw=white, line width=0.35pt}},
            error bars/.cd, y dir=both, y explicit]
     table[x=x, y=ev_id, y error=ev_id_s]{{data/fig2b.dat}};
   \addplot[only marks, mark=square*, mark size=1.90pt,
-           mark options={{fill=jcpVerm, draw=white, line width=0.35pt}},
+           mark options={{fill=white, draw=inkRust, line width=0.90pt}},
            error bars/.cd, y dir=both, y explicit]
     table[x=x, y=ev_od, y error=ev_od_s]{{data/fig2b.dat}};
 {lbl_block}
@@ -546,16 +538,16 @@ def build_fig3() -> None:
         if abs(diff) > 0.18:
             tip = vf - 0.14 if diff > 0 else vf + 0.14
             arrows_a.append(
-                rf"  \draw[-{{Stealth[length=1.5mm,width=1.0mm]}}, black!65, line width=0.78pt] (axis cs:{idx},{vd:.5f}) -- (axis cs:{idx},{tip:.5f});"
+                rf"  \draw[-{{Stealth[length=1.5mm,width=1.0mm]}}, black!55, line width=0.75pt] (axis cs:{idx},{vd:.5f}) -- (axis cs:{idx},{tip:.5f});"
             )
     arrows_a_block = "\n".join(arrows_a)
 
-    # Panel (b) Nature stem-and-dot (lollipop) stems drawn from y=0 to each value
+    # Panel (b) minimalist monochrome + focal stem-and-dot stems drawn from y=0 to each value
     stems_b = []
     for idx, (v1, v2, vk) in enumerate(zip(i1, i2, ikt)):
-        stems_b.append(rf"  \draw[jcpSky, line width=1.00pt] (axis cs:{idx-0.22:.2f},0) -- (axis cs:{idx-0.22:.2f},{v1:.5f});")
-        stems_b.append(rf"  \draw[jcpVerm, line width=1.00pt] (axis cs:{idx:.2f},0) -- (axis cs:{idx:.2f},{v2:.5f});")
-        stems_b.append(rf"  \draw[jcpGreen, line width=1.00pt] (axis cs:{idx+0.22:.2f},0) -- (axis cs:{idx+0.22:.2f},{vk:.5f});")
+        stems_b.append(rf"  \draw[inkMid!75, line width=0.95pt] (axis cs:{idx-0.22:.2f},0) -- (axis cs:{idx-0.22:.2f},{v1:.5f});")
+        stems_b.append(rf"  \draw[inkBlue, line width=1.05pt] (axis cs:{idx:.2f},0) -- (axis cs:{idx:.2f},{v2:.5f});")
+        stems_b.append(rf"  \draw[inkDark!80, line width=0.95pt] (axis cs:{idx+0.22:.2f},0) -- (axis cs:{idx+0.22:.2f},{vk:.5f});")
     stems_b_block = "\n".join(stems_b)
 
     ann_b = []
@@ -576,10 +568,10 @@ def build_fig3() -> None:
 % ==================== PANEL a ====================
 \node[paneltitle] at (2.0, 61.2) {{\ntag{{a}}$I_{{\mathrm{{dir}}}}\!\mapsto\!I_{{\mathrm{{fb}}}}$}};
 \node[keytxt] at (41.0, 56.6) {{%
-  \tikz[baseline=-0.35ex]{{\draw[jcpAmber,fill=white,line width=0.95pt] (0,0) circle[radius=0.80mm];}} $I_{{\mathrm{{dir}}}}$\hspace{{1.6mm}}%
-  \tikz[baseline=-0.35ex]{{\draw[-{{Stealth[length=1.4mm,width=0.95mm]}},black!65,line width=0.75pt] (0,0)--(3.2mm,0);}}\hspace{{1.6mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpBlue,draw=white,line width=0.35pt] (0,0) circle[radius=0.85mm];}} $I_{{\mathrm{{fb}}}}$\hspace{{3.0mm}}%
-  \tikz[baseline=-0.4ex]{{\fill[jcpGreen,fill opacity=0.22,draw=jcpGreen!70,line width=0.25pt] (0,0) rectangle (2.8mm,1.8mm);\draw[jcpGray,dashed,line width=0.6pt] (0,0.9mm)--(2.8mm,0.9mm);}} $I=1\pm 0.1$%
+  \tikz[baseline=-0.35ex]{{\draw[inkMid,fill=white,line width=0.95pt] (0,0) circle[radius=0.80mm];}} $I_{{\mathrm{{dir}}}}$\hspace{{1.6mm}}%
+  \tikz[baseline=-0.35ex]{{\draw[-{{Stealth[length=1.4mm,width=0.95mm]}},black!55,line width=0.75pt] (0,0)--(3.2mm,0);}}\hspace{{1.6mm}}%
+  \tikz[baseline=-0.35ex]{{\fill[inkBlue,draw=white,line width=0.35pt] (0,0) circle[radius=0.85mm];}} $I_{{\mathrm{{fb}}}}$\hspace{{3.0mm}}%
+  \tikz[baseline=-0.4ex]{{\fill[black!12,draw=inkMid,line width=0.25pt] (0,0) rectangle (2.8mm,1.8mm);\draw[inkMid,dashed,line width=0.6pt] (0,0.9mm)--(2.8mm,0.9mm);}} $I=1\pm 0.1$%
 }};
 
 \begin{{axis}}[
@@ -594,14 +586,14 @@ def build_fig3() -> None:
   xticklabel style={{font=\fontsize{{5.8}}{{6.4}}\selectfont, text=black, align=center}},
   ylabel={{$I$}},
 ]
-  \fill[jcpGreen, fill opacity=0.14] (axis cs:-0.55,0.9) rectangle (axis cs:7.55,1.1);
-  \draw[jcpGray, densely dotted, line width=0.55pt] (axis cs:-0.55,0) -- (axis cs:7.55,0);
-  \draw[jcpGray, dashed, line width=0.75pt] (axis cs:-0.55,1) -- (axis cs:7.55,1);
-  \draw[black!38, dashed, line width=0.55pt] (axis cs:3.5,-2.0) -- (axis cs:3.5,3.3);
+  \fill[black!8] (axis cs:-0.55,0.9) rectangle (axis cs:7.55,1.1);
+  \draw[inkLight, densely dotted, line width=0.55pt] (axis cs:-0.55,0) -- (axis cs:7.55,0);
+  \draw[inkMid, dashed, line width=0.70pt] (axis cs:-0.55,1) -- (axis cs:7.55,1);
+  \draw[black!35, dashed, line width=0.50pt] (axis cs:3.5,-2.0) -- (axis cs:3.5,3.3);
 {arrows_a_block}
-  \addplot[only marks, mark=*, mark size=2.45pt, mark options={{fill=white, draw=jcpAmber, line width=0.95pt}}]
+  \addplot[only marks, mark=*, mark size=2.45pt, mark options={{fill=white, draw=inkMid, line width=0.95pt}}]
     table[x=x, y=i_dir]{{data/fig3a.dat}};
-  \addplot[only marks, mark=*, mark size=1.65pt, mark options={{fill=jcpBlue, draw=white, line width=0.30pt}}]
+  \addplot[only marks, mark=*, mark size=1.65pt, mark options={{fill=inkBlue, draw=white, line width=0.30pt}}]
     table[x=x, y=i_fb]{{data/fig3a.dat}};
 \end{{axis}}
 \node[font=\fontsize{{6.4}}{{6.8}}\selectfont\bfseries, text=black] at (27.4, 4.0) {{Burgers}};
@@ -610,10 +602,10 @@ def build_fig3() -> None:
 % ==================== PANEL b ====================
 \node[paneltitle] at (85.0, 61.2) {{\ntag{{b}}Panel B ($3$-seed): $I_{{\mathrm{{NN}}}}^{{(1,2)}},\;I_{{K_t}}$}};
 \node[keytxt] at (125.0, 56.6) {{%
-  \tikz[baseline=-0.35ex]{{\draw[jcpSky,line width=0.9pt] (0,0)--(0,1.2mm);\draw[jcpSky,fill=white,line width=0.85pt] (0,0.4mm) circle[radius=0.68mm];}} $I_{{\mathrm{{NN}}}}^{{(1)}}$\hspace{{2.6mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpVerm,draw=white,line width=0.25pt] (-0.65mm,-0.65mm) rectangle (0.65mm,0.65mm);}} $I_{{\mathrm{{NN}}}}^{{(2)}}$\hspace{{2.6mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpGreen,draw=white,line width=0.25pt] (0,0.75mm)--(-0.75mm,-0.55mm)--(0.75mm,-0.55mm)--cycle;}} $I_{{K_t}}$\hspace{{2.8mm}}%
-  \tikz[baseline=-0.4ex]{{\fill[jcpGreen,fill opacity=0.22,draw=jcpGreen!70,line width=0.25pt] (0,0) rectangle (2.8mm,1.8mm);\draw[jcpGray,dashed,line width=0.6pt] (0,0.9mm)--(2.8mm,0.9mm);}} $I=1\pm 0.1$%
+  \tikz[baseline=-0.35ex]{{\draw[inkMid,fill=white,line width=0.85pt] (0,0) circle[radius=0.68mm];}} $I_{{\mathrm{{NN}}}}^{{(1)}}$\hspace{{2.6mm}}%
+  \tikz[baseline=-0.35ex]{{\fill[inkBlue,draw=white,line width=0.25pt] (-0.65mm,-0.65mm) rectangle (0.65mm,0.65mm);}} $I_{{\mathrm{{NN}}}}^{{(2)}}$\hspace{{2.6mm}}%
+  \tikz[baseline=-0.35ex]{{\fill[inkDark,draw=white,line width=0.25pt] (0,0.75mm)--(-0.75mm,-0.55mm)--(0.75mm,-0.55mm)--cycle;}} $I_{{K_t}}$\hspace{{2.8mm}}%
+  \tikz[baseline=-0.4ex]{{\fill[black!12,draw=inkMid,line width=0.25pt] (0,0) rectangle (2.8mm,1.8mm);\draw[inkMid,dashed,line width=0.6pt] (0,0.9mm)--(2.8mm,0.9mm);}} $I=1\pm 0.1$%
 }};
 
 \begin{{axis}}[
@@ -628,16 +620,16 @@ def build_fig3() -> None:
   xticklabel style={{font=\fontsize{{5.8}}{{6.4}}\selectfont, text=black, align=center}},
   ylabel={{$I$}},
 ]
-  \fill[jcpGreen, fill opacity=0.14] (axis cs:-0.55,0.9) rectangle (axis cs:7.55,1.1);
-  \draw[jcpGray, densely dotted, line width=0.55pt] (axis cs:-0.55,0) -- (axis cs:7.55,0);
-  \draw[jcpGray, dashed, line width=0.75pt] (axis cs:-0.55,1) -- (axis cs:7.55,1);
-  \draw[black!38, dashed, line width=0.55pt] (axis cs:3.5,-5.85) -- (axis cs:3.5,2.85);
+  \fill[black!8] (axis cs:-0.55,0.9) rectangle (axis cs:7.55,1.1);
+  \draw[inkLight, densely dotted, line width=0.55pt] (axis cs:-0.55,0) -- (axis cs:7.55,0);
+  \draw[inkMid, dashed, line width=0.70pt] (axis cs:-0.55,1) -- (axis cs:7.55,1);
+  \draw[black!35, dashed, line width=0.50pt] (axis cs:3.5,-5.85) -- (axis cs:3.5,2.85);
 {stems_b_block}
-  \addplot[only marks, mark=*, mark size=1.8pt, mark options={{fill=white, draw=jcpSky, line width=0.90pt}}]
+  \addplot[only marks, mark=*, mark size=1.8pt, mark options={{fill=white, draw=inkMid, line width=0.85pt}}]
     table[x expr=\thisrow{{x}}-0.22, y=i1]{{data/fig3b.dat}};
-  \addplot[only marks, mark=square*, mark size=1.7pt, mark options={{fill=jcpVerm, draw=white, line width=0.30pt}}]
+  \addplot[only marks, mark=square*, mark size=1.7pt, mark options={{fill=inkBlue, draw=white, line width=0.30pt}}]
     table[x=x, y=i2]{{data/fig3b.dat}};
-  \addplot[only marks, mark=triangle*, mark size=2.0pt, mark options={{fill=jcpGreen, draw=white, line width=0.30pt}}]
+  \addplot[only marks, mark=triangle*, mark size=2.0pt, mark options={{fill=inkDark, draw=white, line width=0.30pt}}]
     table[x expr=\thisrow{{x}}+0.22, y=ikt]{{data/fig3b.dat}};
 {ann_b_block}
 \end{{axis}}
@@ -672,32 +664,30 @@ def build_fig4() -> None:
     ac16 = s16["part_s16b_ac_32_dwr_3seed"]
     bars = [
         (ac13["Int_eps0.08_sig0.15"]["Kt5_P1"]["Q_st"]["summary"]["I_Kt"]["mean"],
-         ac13["Int_eps0.08_sig0.15"]["Kt5_P1"]["Q_st"]["summary"]["I_Kt"]["std"], "jcpBlue"),
+         ac13["Int_eps0.08_sig0.15"]["Kt5_P1"]["Q_st"]["summary"]["I_Kt"]["std"], "inkBlue", "inkBlue!80", "inkBlue", "white", "0.35pt", "*", "2.25pt"),
         (ac16["Int_eps0.08_sig0.15"]["Q_st"]["summary"]["I_Kt"]["mean"],
-         ac16["Int_eps0.08_sig0.15"]["Q_st"]["summary"]["I_Kt"]["std"], "jcpBlue"),
+         ac16["Int_eps0.08_sig0.15"]["Q_st"]["summary"]["I_Kt"]["std"], "inkBlue", "inkBlue!80", "inkBlue", "white", "0.35pt", "*", "2.25pt"),
         (ac13["Int_eps0.08_sig0.15"]["Kt5_P2"]["Q_st"]["summary"]["I_Kt"]["mean"],
-         ac13["Int_eps0.08_sig0.15"]["Kt5_P2"]["Q_st"]["summary"]["I_Kt"]["std"], "jcpBlue"),
+         ac13["Int_eps0.08_sig0.15"]["Kt5_P2"]["Q_st"]["summary"]["I_Kt"]["std"], "inkBlue", "inkBlue!80", "inkBlue", "white", "0.35pt", "*", "2.25pt"),
         (ac13["Bnd_eps0.04_sig0.25"]["Kt5_P1"]["Q_st"]["summary"]["I_Kt"]["mean"],
-         ac13["Bnd_eps0.04_sig0.25"]["Kt5_P1"]["Q_st"]["summary"]["I_Kt"]["std"], "jcpSky"),
+         ac13["Bnd_eps0.04_sig0.25"]["Kt5_P1"]["Q_st"]["summary"]["I_Kt"]["std"], "inkBlue", "inkMid!70", "white", "inkBlue", "0.90pt", "*", "2.25pt"),
         (ac16["Bnd_eps0.04_sig0.25"]["Q_st"]["summary"]["I_Kt"]["mean"],
-         ac16["Bnd_eps0.04_sig0.25"]["Q_st"]["summary"]["I_Kt"]["std"], "jcpSky"),
+         ac16["Bnd_eps0.04_sig0.25"]["Q_st"]["summary"]["I_Kt"]["std"], "inkBlue", "inkMid!70", "white", "inkBlue", "0.90pt", "*", "2.25pt"),
         (ac13["Bnd_eps0.04_sig0.25"]["Kt5_P2"]["Q_st"]["summary"]["I_Kt"]["mean"],
-         ac13["Bnd_eps0.04_sig0.25"]["Kt5_P2"]["Q_st"]["summary"]["I_Kt"]["std"], "jcpSky"),
+         ac13["Bnd_eps0.04_sig0.25"]["Kt5_P2"]["Q_st"]["summary"]["I_Kt"]["std"], "inkBlue", "inkMid!70", "white", "inkBlue", "0.90pt", "*", "2.25pt"),
         (ac13["Int_eps0.08_sig0.15"]["Kt5_P1"]["Q_st"]["summary"]["I_P"]["mean"],
-         ac13["Int_eps0.08_sig0.15"]["Kt5_P1"]["Q_st"]["summary"]["I_P"]["std"], "jcpGreen"),
+         ac13["Int_eps0.08_sig0.15"]["Kt5_P1"]["Q_st"]["summary"]["I_P"]["std"], "inkDark", "inkDark!80", "inkDark", "white", "0.35pt", "square*", "2.1pt"),
         (ac13["Bnd_eps0.04_sig0.25"]["Kt5_P1"]["Q_st"]["summary"]["I_P"]["mean"],
-         ac13["Bnd_eps0.04_sig0.25"]["Kt5_P1"]["Q_st"]["summary"]["I_P"]["std"], "jcpVerm"),
+         ac13["Bnd_eps0.04_sig0.25"]["Kt5_P1"]["Q_st"]["summary"]["I_P"]["std"], "inkDark", "inkMid!70", "white", "inkDark", "0.90pt", "square*", "2.1pt"),
     ]
 
     bar_plots = []
-    for idx, (v, e, col) in enumerate(bars):
-        mk = "*" if idx < 6 else "square*"
-        ms = "2.25pt" if idx < 6 else "2.1pt"
+    for idx, (v, e, _col, scol, mfill, mdraw, mlw, mk, ms) in enumerate(bars):
         bar_plots.append(
-            rf"  \draw[{col}!75, line width=1.15pt] (axis cs:{idx},0) -- (axis cs:{idx},{v:.6f});"
+            rf"  \draw[{scol}, line width=1.10pt] (axis cs:{idx},0) -- (axis cs:{idx},{v:.6f});"
         )
         bar_plots.append(
-            rf"  \addplot[only marks, mark={mk}, mark size={ms}, mark options={{fill={col}, draw=white, line width=0.35pt}}, error bars/.cd, y dir=both, y explicit] coordinates {{({idx},{v:.6f}) +- (0,{e:.6f})}};"
+            rf"  \addplot[only marks, mark={mk}, mark size={ms}, mark options={{fill={mfill}, draw={mdraw}, line width={mlw}}}, error bars/.cd, y dir=both, y explicit] coordinates {{({idx},{v:.6f}) +- (0,{e:.6f})}};"
         )
         bar_plots.append(
             rf"  \node[font=\fontsize{{5.8}}{{6.1}}\selectfont, text=black, anchor=south, fill=white, fill opacity=0.85, text opacity=1, inner sep=0.4pt] at (axis cs:{idx},{v+e+0.032:.4f}) {{{v:.3f}}};"
@@ -708,9 +698,9 @@ def build_fig4() -> None:
 % ==================== PANEL a ====================
 \node[paneltitle] at (2.0, 60.2) {{\ntag{{a}}Pareto ($t_{{\mathrm{{train}}}}$ vs.\ $\mathrm{{Err}}(Q_{{\mathrm{{st}}}})$)}};
 \node[keytxt] at (42.2, 55.6) {{%
-  \tikz[baseline=-0.4ex]{{\fill[jcpGreen,draw=black,line width=0.35pt] (0,0) circle[radius=0.85mm];}} $(5,1)$\hspace{{2.2mm}}%
-  \tikz[baseline=-0.4ex]{{\fill[jcpVerm,draw=black,line width=0.35pt] (-0.75mm,-0.75mm) rectangle (0.75mm,0.75mm);}} $(3,2)$\hspace{{2.2mm}}%
-  \tikz[baseline=-0.4ex]{{\fill[jcpBlue,draw=black,line width=0.35pt] (0,0.85mm)--(-0.85mm,-0.65mm)--(0.85mm,-0.65mm)--cycle;}} $(5,2)$\hspace{{2.8mm}}%
+  \tikz[baseline=-0.4ex]{{\fill[inkBlue,draw=white,line width=0.25pt] (0,0) circle[radius=0.85mm];}} $(5,1)$\hspace{{2.2mm}}%
+  \tikz[baseline=-0.4ex]{{\fill[inkMid,draw=white,line width=0.25pt] (-0.75mm,-0.75mm) rectangle (0.75mm,0.75mm);}} $(3,2)$\hspace{{2.2mm}}%
+  \tikz[baseline=-0.4ex]{{\fill[inkDark,draw=white,line width=0.25pt] (0,0.85mm)--(-0.85mm,-0.65mm)--(0.85mm,-0.65mm)--cycle;}} $(5,2)$\hspace{{2.8mm}}%
   \tikz[baseline=-0.4ex]{{\fill[black!75] (0,0) circle[radius=0.72mm];}} Int\hspace{{2.0mm}}%
   \tikz[baseline=-0.4ex]{{\draw[black!75,fill=white,line width=0.65pt] (0,0) circle[radius=0.72mm];}} Bnd%
 }};
@@ -727,26 +717,26 @@ def build_fig4() -> None:
   ylabel={{$\mathrm{{Err}}(Q_{{\mathrm{{st}}}})$}},
 ]
   % Pareto reference segment (Int (5,1) -> Int (5,2))
-  \draw[jcpGray, dashed, line width=0.75pt] (axis cs:{t51-3.5:.2f},{i51:.5f}) -- (axis cs:{t52-3.5:.2f},{i52:.5f});
+  \draw[inkMid, dashed, line width=0.70pt] (axis cs:{t51-3.5:.2f},{i51:.5f}) -- (axis cs:{t52-3.5:.2f},{i52:.5f});
   % Vertical dotted connectors per config
-  \draw[jcpGreen, densely dotted, line width=0.80pt] (axis cs:{t51-3.5:.2f},{i51:.5f}) -- (axis cs:{t51+3.5:.2f},{b51:.5f});
-  \draw[jcpVerm,  densely dotted, line width=0.80pt] (axis cs:{t32-3.5:.2f},{i32:.5f}) -- (axis cs:{t32+3.5:.2f},{b32:.5f});
-  \draw[jcpBlue,  densely dotted, line width=0.80pt] (axis cs:{t52-3.5:.2f},{i52:.5f}) -- (axis cs:{t52+3.5:.2f},{b52:.5f});
+  \draw[inkBlue, densely dotted, line width=0.80pt] (axis cs:{t51-3.5:.2f},{i51:.5f}) -- (axis cs:{t51+3.5:.2f},{b51:.5f});
+  \draw[inkMid,  densely dotted, line width=0.80pt] (axis cs:{t32-3.5:.2f},{i32:.5f}) -- (axis cs:{t32+3.5:.2f},{b32:.5f});
+  \draw[inkDark, densely dotted, line width=0.80pt] (axis cs:{t52-3.5:.2f},{i52:.5f}) -- (axis cs:{t52+3.5:.2f},{b52:.5f});
 
   % Markers: Int (filled), Bnd (white-filled thick edge)
-  \addplot[only marks, mark=*, mark size=2.3pt, mark options={{fill=jcpGreen, draw=black, line width=0.45pt}}]
+  \addplot[only marks, mark=*, mark size=2.3pt, mark options={{fill=inkBlue, draw=white, line width=0.35pt}}]
     coordinates {{({t51-3.5:.2f},{i51:.5f})}};
-  \addplot[only marks, mark=*, mark size=2.3pt, mark options={{fill=white, draw=jcpGreen, line width=1.05pt}}]
+  \addplot[only marks, mark=*, mark size=2.3pt, mark options={{fill=white, draw=inkBlue, line width=1.00pt}}]
     coordinates {{({t51+3.5:.2f},{b51:.5f})}};
 
-  \addplot[only marks, mark=square*, mark size=2.2pt, mark options={{fill=jcpVerm, draw=black, line width=0.45pt}}]
+  \addplot[only marks, mark=square*, mark size=2.2pt, mark options={{fill=inkMid, draw=white, line width=0.35pt}}]
     coordinates {{({t32-3.5:.2f},{i32:.5f})}};
-  \addplot[only marks, mark=square*, mark size=2.2pt, mark options={{fill=white, draw=jcpVerm, line width=1.05pt}}]
+  \addplot[only marks, mark=square*, mark size=2.2pt, mark options={{fill=white, draw=inkMid, line width=1.00pt}}]
     coordinates {{({t32+3.5:.2f},{b32:.5f})}};
 
-  \addplot[only marks, mark=triangle*, mark size=2.7pt, mark options={{fill=jcpBlue, draw=black, line width=0.45pt}}]
+  \addplot[only marks, mark=triangle*, mark size=2.7pt, mark options={{fill=inkDark, draw=white, line width=0.35pt}}]
     coordinates {{({t52-3.5:.2f},{i52:.5f})}};
-  \addplot[only marks, mark=triangle*, mark size=2.7pt, mark options={{fill=white, draw=jcpBlue, line width=1.05pt}}]
+  \addplot[only marks, mark=triangle*, mark size=2.7pt, mark options={{fill=white, draw=inkDark, line width=1.00pt}}]
     coordinates {{({t52+3.5:.2f},{b52:.5f})}};
 
   % Direct pure-math config labels (no enclosing box, pure black)
@@ -758,13 +748,13 @@ def build_fig4() -> None:
     at (axis cs:{t52-6.0:.2f},{b52+0.010:.5f}) {{$(5,2),\;J=136$}};
 
   % Open-canvas horizontal speedup dimension arrow anchored at exact unjittered means t51, t52
-  \draw[{{Stealth[length=1.7mm,width=1.1mm]}}-{{Stealth[length=1.7mm,width=1.1mm]}}, jcpGreen, line width=0.80pt]
+  \draw[{{Stealth[length=1.7mm,width=1.1mm]}}-{{Stealth[length=1.7mm,width=1.1mm]}}, inkBlue, line width=0.78pt]
     (axis cs:{t51:.2f},0.068) -- (axis cs:{t52:.2f},0.068)
     node[midway, fill=white, inner sep=1.1pt, font=\fontsize{{6.2}}{{6.6}}\selectfont, text=black]
     {{${speed_ratio:.1f}\times$}};
-  \draw[jcpGreen, densely dotted, line width=0.50pt]
+  \draw[inkBlue, densely dotted, line width=0.48pt]
     (axis cs:{t51:.2f},{b51+0.004:.5f}) -- (axis cs:{t51:.2f},0.072);
-  \draw[jcpGreen, densely dotted, line width=0.50pt]
+  \draw[inkBlue, densely dotted, line width=0.48pt]
     (axis cs:{t52:.2f},{b52+0.004:.5f}) -- (axis cs:{t52:.2f},0.072);
 
   % Pareto optimality corner cue
@@ -775,11 +765,11 @@ def build_fig4() -> None:
 % ==================== PANEL b ====================
 \node[paneltitle] at (85.0, 60.2) {{\ntag{{b}}$N_x=N_t=64$ ($I_{{K_t}},\;I_P$)}};
 \node[keytxt] at (126.5, 55.6) {{%
-  \tikz[baseline=-0.35ex]{{\fill[jcpBlue,draw=white,line width=0.25pt] (0,0) circle[radius=0.78mm];}} Int $I_{{K_t}}$\hspace{{2.2mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpSky,draw=white,line width=0.25pt] (0,0) circle[radius=0.78mm];}} Bnd $I_{{K_t}}$\hspace{{2.2mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpGreen,draw=white,line width=0.25pt] (-0.70mm,-0.70mm) rectangle (0.70mm,0.70mm);}} Int $I_P$\hspace{{2.2mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpVerm,draw=white,line width=0.25pt] (-0.70mm,-0.70mm) rectangle (0.70mm,0.70mm);}} Bnd $I_P$\hspace{{2.2mm}}%
-  \tikz[baseline=-0.4ex]{{\fill[jcpGreen,fill opacity=0.22,draw=jcpGreen!70,line width=0.25pt] (0,0) rectangle (2.6mm,1.8mm);\draw[jcpGray,dashed,line width=0.6pt] (0,0.9mm)--(2.6mm,0.9mm);}} $I=1\pm 0.1$%
+  \tikz[baseline=-0.35ex]{{\fill[inkBlue,draw=white,line width=0.25pt] (0,0) circle[radius=0.78mm];}} Int $I_{{K_t}}$\hspace{{2.2mm}}%
+  \tikz[baseline=-0.35ex]{{\draw[inkBlue,fill=white,line width=0.85pt] (0,0) circle[radius=0.72mm];}} Bnd $I_{{K_t}}$\hspace{{2.2mm}}%
+  \tikz[baseline=-0.35ex]{{\fill[inkDark,draw=white,line width=0.25pt] (-0.70mm,-0.70mm) rectangle (0.70mm,0.70mm);}} Int $I_P$\hspace{{2.2mm}}%
+  \tikz[baseline=-0.35ex]{{\draw[inkDark,fill=white,line width=0.85pt] (-0.65mm,-0.65mm) rectangle (0.65mm,0.65mm);}} Bnd $I_P$\hspace{{2.2mm}}%
+  \tikz[baseline=-0.4ex]{{\fill[black!12,draw=inkMid,line width=0.25pt] (0,0) rectangle (2.6mm,1.8mm);\draw[inkMid,dashed,line width=0.6pt] (0,0.9mm)--(2.6mm,0.9mm);}} $I=1\pm 0.1$%
 }};
 
 \begin{{axis}}[
@@ -796,21 +786,14 @@ def build_fig4() -> None:
   error bars/error bar style={{black!85, line width=0.52pt}},
   error bars/error mark options={{rotate=90, mark size=1.4pt, line width=0.52pt}},
 ]
-  \fill[jcpGreen, fill opacity=0.14] (axis cs:-0.65,0.9) rectangle (axis cs:7.65,1.1);
-  \draw[jcpGray, dashed, line width=0.78pt] (axis cs:-0.65,1.0) -- (axis cs:7.65,1.0);
-  \draw[black!35, dashed, line width=0.55pt] (axis cs:5.5,0.0) -- (axis cs:5.5,1.28);
+  \fill[black!8] (axis cs:-0.65,0.9) rectangle (axis cs:7.65,1.1);
+  \draw[inkMid, dashed, line width=0.70pt] (axis cs:-0.65,1.0) -- (axis cs:7.65,1.0);
+  \draw[black!35, dashed, line width=0.50pt] (axis cs:5.5,0.0) -- (axis cs:5.5,1.28);
 {bar_block}
 \end{{axis}}
 """ + _FOOTER
     (OUT_DIR / "fig4_allencahn_work_precision.tex").write_text(tex, encoding="utf-8")
 
-
-# ---------------------------------------------------------------------------
-# Figure 5: OUU suboptimality & wall-clock break-even (165.1 x 63.0 mm)
-# ---------------------------------------------------------------------------
-def build_fig5() -> None:
-    H = 63.0
-    s23 = _load_json("summary_s23_ouu_certified_v3.json")
 
 # ---------------------------------------------------------------------------
 # Figure 5: OUU dot-stem suboptimality & amortization crossover (165.1 x 63.0 mm)
@@ -829,9 +812,9 @@ def build_fig5() -> None:
     stems_a = []
     lbl_a = []
     for i, (v1, v2, v3) in enumerate(zip(m_p1, m_p2, m_sup)):
-        stems_a.append(rf"  \draw[jcpAmber!80, line width=1.15pt] (axis cs:{i-0.21:.2f},0) -- (axis cs:{i-0.21:.2f},{v1:.5f});")
-        stems_a.append(rf"  \draw[jcpBlue!85,  line width=1.15pt] (axis cs:{i:.2f},0) -- (axis cs:{i:.2f},{v2:.5f});")
-        stems_a.append(rf"  \draw[jcpGreen!80, line width=1.15pt] (axis cs:{i+0.21:.2f},0) -- (axis cs:{i+0.21:.2f},{v3:.5f});")
+        stems_a.append(rf"  \draw[inkLight, line width=1.00pt] (axis cs:{i-0.21:.2f},0) -- (axis cs:{i-0.21:.2f},{v1:.5f});")
+        stems_a.append(rf"  \draw[inkBlue,  line width=1.15pt] (axis cs:{i:.2f},0) -- (axis cs:{i:.2f},{v2:.5f});")
+        stems_a.append(rf"  \draw[inkMid,   line width=1.00pt] (axis cs:{i+0.21:.2f},0) -- (axis cs:{i+0.21:.2f},{v3:.5f});")
         lbl_a.append(rf"  \node[font=\fontsize{{5.9}}{{6.2}}\selectfont, text=black, anchor=south, inner sep=0.6pt] at (axis cs:{i-0.21:.2f},{v1+0.12:.3f}) {{{v1:.2f}}};")
         lbl_a.append(rf"  \node[font=\fontsize{{5.9}}{{6.2}}\selectfont, text=black, anchor=south, inner sep=0.6pt] at (axis cs:{i:.2f},{v2+0.12:.3f}) {{{v2:.2f}}};")
         lbl_a.append(rf"  \node[font=\fontsize{{5.9}}{{6.2}}\selectfont, text=black, anchor=south, inner sep=0.6pt] at (axis cs:{i+0.21:.2f},{v3+0.12:.3f}) {{{v3:.2f}}};")
@@ -878,12 +861,12 @@ def build_fig5() -> None:
     )
 
     tex = _preamble(H) + rf"""
-% ==================== PANEL a (Nature grouped lollipop) ====================
+% ==================== PANEL a (minimalist grouped lollipop) ====================
 \node[paneltitle] at (2.0, 60.2) {{\ntag{{a}}OUU $\Delta\mathcal{{R}}$ ($3$-seed)}};
 \node[keytxt] at (43.0, 55.6) {{%
-  \tikz[baseline=-0.35ex]{{\fill[jcpAmber,draw=white,line width=0.25pt] (0,0) circle[radius=0.72mm];}} $(5,1)$\hspace{{3.0mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpBlue,draw=white,line width=0.25pt] (-0.65mm,-0.65mm) rectangle (0.65mm,0.65mm);}} $(5,2)$\hspace{{3.0mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpGreen,draw=white,line width=0.25pt] (0,0.78mm)--(-0.78mm,-0.58mm)--(0.78mm,-0.58mm)--cycle;}} Sup.\,$N=256$%
+  \tikz[baseline=-0.35ex]{{\draw[inkDark,fill=white,line width=0.85pt] (0,0) circle[radius=0.68mm];}} $(5,1)$\hspace{{3.0mm}}%
+  \tikz[baseline=-0.35ex]{{\fill[inkBlue,draw=white,line width=0.25pt] (-0.65mm,-0.65mm) rectangle (0.65mm,0.65mm);}} $(5,2)$\hspace{{3.0mm}}%
+  \tikz[baseline=-0.35ex]{{\fill[inkDark,draw=white,line width=0.25pt] (0,0.78mm)--(-0.78mm,-0.58mm)--(0.78mm,-0.58mm)--cycle;}} Sup.\,$N=256$%
 }};
 
 \begin{{axis}}[
@@ -898,13 +881,14 @@ def build_fig5() -> None:
   xticklabel style={{font=\fontsize{{6.4}}{{7.0}}\selectfont, text=black, align=center}},
   ylabel={{$\Delta\mathcal{{R}}\;(\times 10^{{-3}})$}},
 ]
-  \fill[black!4] (axis cs:0.50,0.0) rectangle (axis cs:1.50,4.55);
+  \draw[black!22, densely dotted, line width=0.45pt] (axis cs:0.50,0.0) -- (axis cs:0.50,4.55);
+  \draw[black!22, densely dotted, line width=0.45pt] (axis cs:1.50,0.0) -- (axis cs:1.50,4.55);
 {stems_a_block}
-  \addplot[only marks, mark=*, mark size=2.15pt, mark options={{fill=jcpAmber, draw=white, line width=0.32pt}}]
+  \addplot[only marks, mark=*, mark size=2.10pt, mark options={{fill=white, draw=inkDark, line width=0.85pt}}]
     table[x expr=\thisrow{{x}}-0.21, y=p1]{{data/fig5a.dat}};
-  \addplot[only marks, mark=square*, mark size=2.00pt, mark options={{fill=jcpBlue, draw=white, line width=0.32pt}}]
+  \addplot[only marks, mark=square*, mark size=2.00pt, mark options={{fill=inkBlue, draw=white, line width=0.32pt}}]
     table[x=x, y=p2]{{data/fig5a.dat}};
-  \addplot[only marks, mark=triangle*, mark size=2.35pt, mark options={{fill=jcpGreen, draw=white, line width=0.32pt}}]
+  \addplot[only marks, mark=triangle*, mark size=2.35pt, mark options={{fill=inkDark, draw=white, line width=0.32pt}}]
     table[x expr=\thisrow{{x}}+0.21, y=sup]{{data/fig5a.dat}};
 {lbl_a_block}
 \end{{axis}}
@@ -924,34 +908,34 @@ def build_fig5() -> None:
   ylabel={{$t_{{\mathrm{{wall}}}}(q)\;\mathrm{{(s)}}$}},
 ]
   % Shaded savings region where PI-WCE (5,2) beats Adj-WCE
-  \addplot[fill=jcpBlue, fill opacity=0.10, draw=none] table[x=x, y=y]{{data/fig5b_win.dat}} -- cycle;
+  \addplot[fill=inkBlue, fill opacity=0.07, draw=none] table[x=x, y=y]{{data/fig5b_win.dat}} -- cycle;
 
   % Vertical reference line at benchmark horizon q = 60
-  \draw[black!40, dashed, line width=0.55pt] (axis cs:60,0) -- (axis cs:60,485);
+  \draw[black!35, dashed, line width=0.50pt] (axis cs:60,0) -- (axis cs:60,485);
   \node[font=\fontsize{{5.8}}{{6.1}}\selectfont, text=black, anchor=south, fill=white, fill opacity=0.88, text opacity=1, inner sep=0.4pt]
     at (axis cs:60,432) {{$q=60$}};
 
   % Vertical dotted drop guides to exact break-even q*
-  \draw[jcpBlue, densely dotted, line width=0.60pt] (axis cs:{be_adj:.3f},0) -- (axis cs:{be_adj:.3f},{t_be_adj:.2f});
-  \draw[jcpNavy, densely dotted, line width=0.60pt] (axis cs:{alg1_be_adj:.3f},0) -- (axis cs:{alg1_be_adj:.3f},{t_be_alg1:.2f});
+  \draw[inkBlue, densely dotted, line width=0.60pt] (axis cs:{be_adj:.3f},0) -- (axis cs:{be_adj:.3f},{t_be_adj:.2f});
+  \draw[inkDark, densely dotted, line width=0.60pt] (axis cs:{alg1_be_adj:.3f},0) -- (axis cs:{alg1_be_adj:.3f},{t_be_alg1:.2f});
 
   % Exact linear wall-clock curves
-  \addplot[jcpAmber, dashed, line width=0.95pt] table[x=q, y=ad]{{data/fig5b_curves.dat}};
-  \addplot[jcpVerm,  line width=1.10pt] table[x=q, y=adj]{{data/fig5b_curves.dat}};
-  \addplot[jcpNavy,  densely dotted, line width=1.00pt] table[x=q, y=alg1]{{data/fig5b_curves.dat}};
-  \addplot[jcpBlue,  line width=1.35pt] table[x=q, y=p2]{{data/fig5b_curves.dat}};
-  \addplot[jcpGreen, line width=1.05pt] table[x=q, y=sup]{{data/fig5b_curves.dat}};
+  \addplot[inkMid,  dashed, line width=0.90pt] table[x=q, y=ad]{{data/fig5b_curves.dat}};
+  \addplot[inkRust, line width=1.05pt] table[x=q, y=adj]{{data/fig5b_curves.dat}};
+  \addplot[inkDark, densely dotted, line width=0.95pt] table[x=q, y=alg1]{{data/fig5b_curves.dat}};
+  \addplot[inkBlue, line width=1.30pt] table[x=q, y=p2]{{data/fig5b_curves.dat}};
+  \addplot[inkMid,  line width=0.90pt] table[x=q, y=sup]{{data/fig5b_curves.dat}};
 
   % Dots at q = 60 benchmark slice
-  \addplot[only marks, mark=*, mark size=1.45pt, mark options={{fill=jcpAmber, draw=white, line width=0.28pt}}] coordinates {{(60,{ad_tot:.2f})}};
-  \addplot[only marks, mark=*, mark size=1.45pt, mark options={{fill=jcpVerm,  draw=white, line width=0.28pt}}] coordinates {{(60,{adj_tot:.2f})}};
-  \addplot[only marks, mark=*, mark size=1.55pt, mark options={{fill=jcpBlue,  draw=white, line width=0.28pt}}] coordinates {{(60,{p2_off+p2_on:.2f})}};
-  \addplot[only marks, mark=*, mark size=1.45pt, mark options={{fill=jcpGreen, draw=white, line width=0.28pt}}] coordinates {{(60,{sup_off+sup_on:.2f})}};
+  \addplot[only marks, mark=*, mark size=1.45pt, mark options={{fill=inkMid,  draw=white, line width=0.28pt}}] coordinates {{(60,{ad_tot:.2f})}};
+  \addplot[only marks, mark=*, mark size=1.45pt, mark options={{fill=inkRust, draw=white, line width=0.28pt}}] coordinates {{(60,{adj_tot:.2f})}};
+  \addplot[only marks, mark=*, mark size=1.55pt, mark options={{fill=inkBlue, draw=white, line width=0.28pt}}] coordinates {{(60,{p2_off+p2_on:.2f})}};
+  \addplot[only marks, mark=*, mark size=1.45pt, mark options={{fill=inkMid,  draw=white, line width=0.28pt}}] coordinates {{(60,{sup_off+sup_on:.2f})}};
 
   % Exact geometric crossover intersection markers
-  \addplot[only marks, mark=*, mark size=2.30pt, mark options={{fill=jcpBlue, draw=white, line width=0.55pt}}]
+  \addplot[only marks, mark=*, mark size=2.30pt, mark options={{fill=inkBlue, draw=white, line width=0.55pt}}]
     coordinates {{({be_adj:.3f},{t_be_adj:.2f})}};
-  \addplot[only marks, mark=diamond*, mark size=2.55pt, mark options={{fill=jcpNavy, draw=white, line width=0.50pt}}]
+  \addplot[only marks, mark=diamond*, mark size=2.55pt, mark options={{fill=inkDark, draw=white, line width=0.50pt}}]
     coordinates {{({alg1_be_adj:.3f},{t_be_alg1:.2f})}};
 
   % Direct pure-math curve labels (zero legend box, zero overlap)
@@ -972,10 +956,9 @@ def build_fig5() -> None:
   \node[font=\fontsize{{5.8}}{{6.7}}\selectfont, text=black, anchor=west, align=left, fill=white, fill opacity=0.88, text opacity=1, inner sep=0.6pt]
     at (axis cs:{alg1_be_adj+1.3:.2f},186) {{$q^*_{{\mathrm{{Alg.\,1}}}}$\\$={alg1_be_adj:.1f}$}};
 
-  % Open-canvas vertical-accent math summary in clean upper-left pocket
-  \draw[jcpBlue, line width=1.10pt] (axis cs:2.2,390) -- (axis cs:2.2,482);
+  % Plain math summary in clean upper-left pocket (no vertical bar)
   \node[font=\fontsize{{5.9}}{{6.9}}\selectfont, text=black, align=left, anchor=north west, inner sep=1.0pt]
-    at (axis cs:3.6,482) {{${spd_adj:.1f}\times\;\mathrm{{vs.\;Adj}}$\\$\varepsilon_{{\mathrm{{MC}}}}={mc_s:.2f}\%$}};
+    at (axis cs:3.0,482) {{${spd_adj:.1f}\times\;\mathrm{{vs.\;Adj}}$\\$\varepsilon_{{\mathrm{{MC}}}}={mc_s:.2f}\%$}};
 \end{{axis}}
 """ + _FOOTER
     (OUT_DIR / "fig5_ouu_amortization.tex").write_text(tex, encoding="utf-8")
@@ -1043,13 +1026,13 @@ def build_fig6() -> None:
 
     offsets = [-0.255, -0.085, 0.085, 0.255]
     series = ["unif", "fixed", "surr", "icpe"]
-    scols = ["jcpGray", "jcpVerm", "jcpSky", "jcpGreen"]
+    scols = ["inkLight", "inkMid", "inkDark", "inkBlue"]
     stems_b = []
     lbl_b = []
     for i in range(4):
         for off, key, col in zip(offsets, series, scols):
             v = cols[key][i]
-            stems_b.append(rf"  \draw[{col}!80, line width=1.10pt] (axis cs:{i+off:.3f},0) -- (axis cs:{i+off:.3f},{v:.5f});")
+            stems_b.append(rf"  \draw[{col}, line width=1.05pt] (axis cs:{i+off:.3f},0) -- (axis cs:{i+off:.3f},{v:.5f});")
             lbl_b.append(rf"  \node[valtop] at (axis cs:{i+off:.3f},{v+0.015:.4f}) {{{f'{v:.2f}'.lstrip('0')}}};")
     stems_b_block = "\n".join(stems_b)
     lbl_b_block = "\n".join(lbl_b)
@@ -1058,10 +1041,10 @@ def build_fig6() -> None:
 % ==================== PANEL a ====================
 \node[paneltitle] at (2.0, 55.4) {{\ntag{{a}}$c_{{\mathrm{{eff}}}}(t)/c$ ($T=2$)}};
 \node[keytxt, align=center] at (42.5, 49.6) {{%
-  \tikz[baseline=-0.3ex]{{\draw[jcpVerm,line width=1.05pt] (0,0)--(3.0mm,0);}} Bnd ($\nu=0.02$): IC\hspace{{3.0mm}}%
-  \tikz[baseline=-0.3ex]{{\draw[jcpAmber,dashed,line width=0.95pt] (0,0)--(3.0mm,0);}} Bnd: surr.\\[0.5mm]%
-  \tikz[baseline=-0.3ex]{{\draw[jcpBlue,line width=1.05pt] (0,0)--(3.0mm,0);}} Int ($\nu=0.05$): IC\hspace{{3.5mm}}%
-  \tikz[baseline=-0.3ex]{{\draw[jcpSky,dashed,line width=0.95pt] (0,0)--(3.0mm,0);}} Int: surr.%
+  \tikz[baseline=-0.3ex]{{\draw[inkRust,line width=1.05pt] (0,0)--(3.0mm,0);}} Bnd ($\nu=0.02$): IC\hspace{{3.0mm}}%
+  \tikz[baseline=-0.3ex]{{\draw[inkRust!65,dashed,line width=0.90pt] (0,0)--(3.0mm,0);}} Bnd: surr.\\[0.5mm]%
+  \tikz[baseline=-0.3ex]{{\draw[inkBlue,line width=1.05pt] (0,0)--(3.0mm,0);}} Int ($\nu=0.05$): IC\hspace{{3.5mm}}%
+  \tikz[baseline=-0.3ex]{{\draw[inkBlue!65,dashed,line width=0.90pt] (0,0)--(3.0mm,0);}} Int: surr.%
 }};
 
 \begin{{axis}}[
@@ -1075,11 +1058,11 @@ def build_fig6() -> None:
   xlabel={{$t$}},
   ylabel={{$c_{{\mathrm{{eff}}}}(t)/c$}},
 ]
-  \addplot[fill=jcpAmber, fill opacity=0.16, draw=none] table[x=x, y=y]{{data/fig6a_band.dat}} -- cycle;
-  \addplot[jcpVerm,  line width=1.10pt] table[x=t, y=bnd_ic]{{data/fig6a.dat}};
-  \addplot[jcpAmber, dashed, line width=0.95pt] table[x=t, y=bnd_sr]{{data/fig6a.dat}};
-  \addplot[jcpBlue,  line width=1.10pt] table[x=t, y=int_ic]{{data/fig6a.dat}};
-  \addplot[jcpSky,   dashed, line width=0.95pt] table[x=t, y=int_sr]{{data/fig6a.dat}};
+  \addplot[fill=black!6, draw=none] table[x=x, y=y]{{data/fig6a_band.dat}} -- cycle;
+  \addplot[inkRust,    line width=1.05pt] table[x=t, y=bnd_ic]{{data/fig6a.dat}};
+  \addplot[inkRust!65, dashed, line width=0.90pt] table[x=t, y=bnd_sr]{{data/fig6a.dat}};
+  \addplot[inkBlue,    line width=1.05pt] table[x=t, y=int_ic]{{data/fig6a.dat}};
+  \addplot[inkBlue!65, dashed, line width=0.90pt] table[x=t, y=int_sr]{{data/fig6a.dat}};
 
   \draw[-{{Stealth[length=1.9mm,width=1.2mm]}}, black!80, line width=0.70pt]
     (axis cs:0.99,0.29) -- (axis cs:0.75,0.45);
@@ -1087,13 +1070,13 @@ def build_fig6() -> None:
     at (axis cs:1.01,0.27) {{$\mathrm{{Pe}}_{{\mathrm{{surr}}}}(t)\downarrow 0$}};
 \end{{axis}}
 
-% ==================== PANEL b (Nature grouped lollipop) ====================
+% ==================== PANEL b (minimalist grouped lollipop) ====================
 \node[paneltitle] at (85.0, 55.4) {{\ntag{{b}}Diffusive interior ($3$-seed)}};
 \node[keytxt, align=center] at (126.5, 49.6) {{%
-  \tikz[baseline=-0.35ex]{{\fill[jcpGray,draw=white,line width=0.25pt] (0,0) circle[radius=0.70mm];}} Unif\hspace{{4.4mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpVerm,draw=white,line width=0.25pt] (-0.62mm,-0.62mm) rectangle (0.62mm,0.62mm);}} Fixed-$c$\\[0.5mm]%
-  \tikz[baseline=-0.35ex]{{\fill[jcpSky,draw=white,line width=0.25pt] (0,0.78mm)--(0.68mm,0)--(0,-0.78mm)--(-0.68mm,0)--cycle;}} Surr-Gate\hspace{{2.6mm}}%
-  \tikz[baseline=-0.35ex]{{\fill[jcpGreen,draw=white,line width=0.25pt] (0,0.78mm)--(-0.78mm,-0.56mm)--(0.78mm,-0.56mm)--cycle;}} IC-Pe-Gate%
+  \tikz[baseline=-0.35ex]{{\draw[inkMid,fill=white,line width=0.85pt] (0,0) circle[radius=0.66mm];}} Unif\hspace{{4.4mm}}%
+  \tikz[baseline=-0.35ex]{{\draw[inkDark,fill=white,line width=0.85pt] (-0.58mm,-0.58mm) rectangle (0.58mm,0.58mm);}} Fixed-$c$\\[0.5mm]%
+  \tikz[baseline=-0.35ex]{{\fill[inkDark,draw=white,line width=0.25pt] (0,0.78mm)--(0.68mm,0)--(0,-0.78mm)--(-0.68mm,0)--cycle;}} Surr-Gate\hspace{{2.6mm}}%
+  \tikz[baseline=-0.35ex]{{\fill[inkBlue,draw=white,line width=0.25pt] (0,0.78mm)--(-0.78mm,-0.56mm)--(0.78mm,-0.56mm)--cycle;}} IC-Pe-Gate%
 }};
 
 \begin{{axis}}[
@@ -1108,16 +1091,17 @@ def build_fig6() -> None:
   xticklabel style={{font=\fontsize{{6.0}}{{6.6}}\selectfont, text=black, align=center}},
   ylabel={{$\mathrm{{Err}}$}},
 ]
-  \fill[black!4] (axis cs:0.50,0.0) rectangle (axis cs:1.50,0.380);
-  \fill[black!4] (axis cs:2.50,0.0) rectangle (axis cs:3.52,0.380);
+  \draw[black!20, densely dotted, line width=0.45pt] (axis cs:0.50,0.0) -- (axis cs:0.50,0.380);
+  \draw[black!20, densely dotted, line width=0.45pt] (axis cs:1.50,0.0) -- (axis cs:1.50,0.380);
+  \draw[black!20, densely dotted, line width=0.45pt] (axis cs:2.50,0.0) -- (axis cs:2.50,0.380);
 {stems_b_block}
-  \addplot[only marks, mark=*, mark size=1.95pt, mark options={{fill=jcpGray, draw=white, line width=0.30pt}}]
+  \addplot[only marks, mark=*, mark size=1.90pt, mark options={{fill=white, draw=inkMid, line width=0.85pt}}]
     table[x expr=\thisrow{{x}}-0.255, y=unif]{{data/fig6b.dat}};
-  \addplot[only marks, mark=square*, mark size=1.80pt, mark options={{fill=jcpVerm, draw=white, line width=0.30pt}}]
+  \addplot[only marks, mark=square*, mark size=1.75pt, mark options={{fill=white, draw=inkDark, line width=0.85pt}}]
     table[x expr=\thisrow{{x}}-0.085, y=fixed]{{data/fig6b.dat}};
-  \addplot[only marks, mark=diamond*, mark size=2.30pt, mark options={{fill=jcpSky, draw=white, line width=0.30pt}}]
+  \addplot[only marks, mark=diamond*, mark size=2.30pt, mark options={{fill=inkDark, draw=white, line width=0.30pt}}]
     table[x expr=\thisrow{{x}}+0.085, y=surr]{{data/fig6b.dat}};
-  \addplot[only marks, mark=triangle*, mark size=2.25pt, mark options={{fill=jcpGreen, draw=white, line width=0.30pt}}]
+  \addplot[only marks, mark=triangle*, mark size=2.25pt, mark options={{fill=inkBlue, draw=white, line width=0.30pt}}]
     table[x expr=\thisrow{{x}}+0.255, y=icpe]{{data/fig6b.dat}};
 {lbl_b_block}
 \end{{axis}}
@@ -1185,9 +1169,9 @@ def build_fig7() -> None:
         contours = (bxx, byy, comp_div, levels)
 
     panels = [
-        ("a", u_bar,    "viridis",  float(u_bar.min()),  float(u_bar.max()),  contours, None,
+        ("a", u_bar,    "cividis",  float(u_bar.min()),  float(u_bar.max()),  contours, None,
          r"\ntags{a}$\bar{u},\,(-\nabla\!\cdot\!\mathbf{F}')_+$", [0.90, 0.98, 1.06, 1.14], ["0.90","0.98","1.06","1.14"], ""),
-        ("b", v_ref,    "magma",    float(v_ref.min()),  float(v_ref.max()),  None,     None,
+        ("b", v_ref,    "cividis",  float(v_ref.min()),  float(v_ref.max()),  None,     None,
          r"\ntags{b}$\mathrm{Var}_{\mathrm{ref}}$", [0.04, 0.08, 0.12, 0.15], ["0.04","0.08","0.12","0.15"], ""),
         ("c", err_uni,  "RdBu_r",   -vmax_b,             vmax_b,              None,     None,
          r"\ntags{c}$\Delta\mathrm{Var}_{\mathrm{Unif}}$", [-0.08, -0.04, 0.0, 0.04, 0.08], ["$-0.08$","$-0.04$","0.00","0.04","0.08"], ""),
@@ -1195,11 +1179,11 @@ def build_fig7() -> None:
          r"\ntags{d}$\Delta\mathrm{Var}_{\mathrm{IC\text{-}Pe}}$", [-0.08, -0.04, 0.0, 0.04, 0.08], ["$-0.08$","$-0.04$","0.00","0.04","0.08"], ""),
         ("e", u0_ac,    "coolwarm", float(u0_ac.min()),  float(u0_ac.max()),  None,     0.0,
          r"\ntags{e}$u_{\mathbf{0}}$", [-0.6, -0.3, 0.0, 0.25], ["$-0.6$","$-0.3$","0.0","0.25"], ""),
-        ("f", d22_xy,   "inferno",  0.0,                 d22_max,             None,     None,
+        ("f", d22_xy,   "cividis",  0.0,                 d22_max,             None,     None,
          r"\ntags{f}$D_{2,2}$", [0.0, 2e-3, 4e-3, 6e-3], ["0","2","4","6"], r"$\times 10^{-3}$"),
-        ("g", ac_e22,   "viridis",  0.0,                 vmax_a,              None,     None,
+        ("g", ac_e22,   "cividis",  0.0,                 vmax_a,              None,     None,
          r"\ntags{g}$|\Delta\mathrm{Var}_{2,2}|$", [0.0, 1e-3, 2e-3, 3e-3, 4e-3], ["0","1","2","3","4"], r"$\times 10^{-3}$"),
-        ("h", ac_e23,   "viridis",  0.0,                 vmax_a,              None,     None,
+        ("h", ac_e23,   "cividis",  0.0,                 vmax_a,              None,     None,
          r"\ntags{h}$|\Delta\mathrm{Var}_{2,3}|$", [0.0, 1e-3, 2e-3, 3e-3, 4e-3], ["0","1","2","3","4"], r"$\times 10^{-3}$"),
     ]
 
