@@ -198,6 +198,18 @@ def build_fig1() -> None:
     x_l_top = x_l + t_end * amp * np.sin(2.0 * np.pi * (x_l - x_shift))
     x_r_top = x_r + t_end * amp * np.sin(2.0 * np.pi * (x_r - x_shift))
 
+    # Inline closed polygon for rarefaction waste (w_unsig > 1 on x in [0, x_l])
+    rare_idx = np.where((xs <= x_l) & (w_unsig_unit >= 1.0))[0]
+    rare_step = max(1, len(rare_idx) // 24)
+    rare_sub = list(rare_idx[::rare_step])
+    if rare_idx[-1] not in rare_sub:
+        rare_sub.append(int(rare_idx[-1]))
+    unsig_rare_poly = " -- ".join(
+        [f"(axis cs:{xs[rare_sub[0]]:.4f},1.0)"]
+        + [f"(axis cs:{xs[i]:.4f},{w_unsig_unit[i]:.4f})" for i in rare_sub]
+        + [f"(axis cs:{xs[rare_sub[-1]]:.4f},1.0)"]
+    ) + " -- cycle"
+
     # Periodic wrap-around characteristic rays so no empty wedge appears near x = 1
     ray_lines = []
     for x0 in np.arange(-0.35, 1.35 + 1e-9, 1.0 / 22.0):
@@ -289,6 +301,7 @@ def build_fig1() -> None:
 ]
   \draw[inkBlue!30, densely dotted, line width=0.42pt] (axis cs:{x_l:.4f},0) -- (axis cs:{x_l:.4f},3.40);
   \draw[inkBlue!30, densely dotted, line width=0.42pt] (axis cs:{x_r:.4f},0) -- (axis cs:{x_r:.4f},3.40);
+  \fill[inkRust, fill opacity=0.09] {unsig_rare_poly};
   \addplot[fill=inkBlue, fill opacity=0.13, draw=none] table[x=x, y=y]{{data/fig1_weight_excess.dat}} -- cycle;
   \draw[inkMid, dashed, line width=0.68pt] (axis cs:0,1.0) -- (axis cs:1,1.0);
   \addplot[inkRust, dashed, line width=0.82pt] table[x=x, y=w]{{data/fig1_weight_unsig.dat}};
@@ -306,54 +319,60 @@ def build_fig1() -> None:
 \node[font=\fontsize{{5.8}}{{6.2}}\selectfont, text=black, anchor=north] at (42.5, 20.8) {{$x\in\mathbb{{T}}_L^d$}};
 
 % Tier 3: Architectural decoupled operator blocks with mode-splitting fork
-\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=center] at (4.2, 8.6) {{$\hat{{u}}_\alpha$}};
-\draw[inkDark, line width=0.48pt] (6.6, 8.6) -- (8.4, 8.6);
-\draw[-{{Stealth[length=1.15mm,width=0.85mm]}}, inkDark, line width=0.48pt] (8.4, 8.6) -- (8.4, 11.8) -- (10.9, 11.8);
-\draw[-{{Stealth[length=1.15mm,width=0.85mm]}}, inkDark, line width=0.48pt] (8.4, 8.6) -- (8.4, 5.4) -- (10.9, 5.4);
+\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=center] at (4.2, 8.8) {{$\hat{{u}}_\alpha$}};
+\draw[inkDark, line width=0.48pt] (6.6, 8.8) -- (8.4, 8.8);
+\draw[-{{Stealth[length=1.15mm,width=0.85mm]}}, inkDark, line width=0.48pt] (8.4, 8.8) -- (8.4, 12.4) -- (10.9, 12.4);
+\draw[-{{Stealth[length=1.15mm,width=0.85mm]}}, inkDark, line width=0.48pt] (8.4, 8.8) -- (8.4, 5.2) -- (10.9, 5.2);
 
 % Upper block: mean mode (|alpha| = 0)
-\fill[black!5] (11.0, 9.2) rectangle (23.0, 14.4);
-\fill[white]   (23.0, 9.2) rectangle (64.5, 14.4);
-\draw[inkDark, line width=0.48pt] (11.0, 9.2) rectangle (64.5, 14.4);
-\draw[inkDark, line width=0.48pt] (23.0, 9.2) -- (23.0, 14.4);
-\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=center] at (17.0, 11.8) {{$|\alpha|=0$}};
-\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=west] at (24.0, 11.8)
+\fill[black!5] (11.0, 10.0) rectangle (23.0, 14.8);
+\fill[white]   (23.0, 10.0) rectangle (64.5, 14.8);
+\draw[inkDark, line width=0.48pt] (11.0, 10.0) rectangle (64.5, 14.8);
+\draw[inkDark, line width=0.48pt] (23.0, 10.0) -- (23.0, 14.8);
+\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=center] at (17.0, 12.4) {{$|\alpha|=0$}};
+\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=west] at (24.0, 12.4)
   {{$\langle R_{{\mathbf{{0}}}}^2 \rangle_{{\mathbf{{x}}}}$}};
-\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=east] at (56.6, 11.8)
+\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=east] at (56.6, 12.4)
   {{$(w_{{\mathbf{{0}}}}\!\equiv\!1)$}};
 % Inline flat-weight micro-glyph
-\draw[black!25, line width=0.28pt] (58.2, 10.6) -- (63.4, 10.6);
-\draw[inkMid, dashed, line width=0.72pt] (58.2, 11.8) -- (63.4, 11.8);
+\draw[black!25, line width=0.28pt] (58.2, 11.2) -- (63.4, 11.2);
+\draw[inkMid, dashed, line width=0.72pt] (58.2, 12.4) -- (63.4, 12.4);
+
+% Stop-gradient (sg) visual feed from mean mode to stochastic modes
+\draw[-{{Stealth[length=1.0mm,width=0.75mm]}}, inkBlue, densely dashed, line width=0.48pt]
+  (30.4, 10.0) -- (30.4, 7.6);
+\draw[inkRust, line width=0.52pt] (29.3, 8.65) -- (31.5, 9.05);
+\draw[inkRust, line width=0.52pt] (29.3, 8.35) -- (31.5, 8.75);
 
 % Lower block: stochastic modes (|alpha| >= 1)
-\fill[inkBlue!14] (11.0, 2.8) rectangle (23.0, 8.0);
-\fill[inkBlue!5]  (23.0, 2.8) rectangle (64.5, 8.0);
-\draw[inkBlue, line width=0.52pt] (11.0, 2.8) rectangle (64.5, 8.0);
-\draw[inkBlue, line width=0.52pt] (23.0, 2.8) -- (23.0, 8.0);
-\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=center] at (17.0, 5.4) {{$|\alpha|\ge 1$}};
-\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=west] at (24.0, 5.4)
+\fill[inkBlue!14] (11.0, 2.8) rectangle (23.0, 7.6);
+\fill[inkBlue!5]  (23.0, 2.8) rectangle (64.5, 7.6);
+\draw[inkBlue, line width=0.52pt] (11.0, 2.8) rectangle (64.5, 7.6);
+\draw[inkBlue, line width=0.52pt] (23.0, 2.8) -- (23.0, 7.6);
+\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=center] at (17.0, 5.2) {{$|\alpha|\ge 1$}};
+\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=west] at (24.0, 5.2)
   {{$\langle \mathrm{{sg}}(w_{{\mathrm{{comp}}}})\,R_\alpha^2 \rangle_{{\mathbf{{x}}}} + \lambda_{{\mathrm{{eng}}}}\mathcal{{L}}_{{\mathrm{{eng}}}}$}};
 % Inline peaked-weight micro-glyph mirroring w_comp
-\draw[black!25, line width=0.28pt] (58.2, 4.1) -- (63.4, 4.1);
-\draw[inkMid!55, densely dashed, line width=0.30pt] (58.2, 4.9) -- (63.4, 4.9);
+\draw[black!25, line width=0.28pt] (58.2, 3.9) -- (63.4, 3.9);
+\draw[inkMid!55, densely dashed, line width=0.30pt] (58.2, 4.7) -- (63.4, 4.7);
 \fill[inkBlue, fill opacity=0.14]
-  (58.2, 4.4) -- (59.6, 4.4) .. controls (60.3, 4.4) and (60.7, 6.9) .. (61.4, 6.9)
-  .. controls (62.1, 6.9) and (62.5, 4.4) .. (63.4, 4.4) -- cycle;
+  (58.2, 4.2) -- (59.6, 4.2) .. controls (60.3, 4.2) and (60.7, 6.7) .. (61.4, 6.7)
+  .. controls (62.1, 6.7) and (62.5, 4.2) .. (63.4, 4.2) -- cycle;
 \draw[inkBlue, line width=0.72pt]
-  (58.2, 4.4) -- (59.6, 4.4) .. controls (60.3, 4.4) and (60.7, 6.9) .. (61.4, 6.9)
-  .. controls (62.1, 6.9) and (62.5, 4.4) .. (63.4, 4.4);
+  (58.2, 4.2) -- (59.6, 4.2) .. controls (60.3, 4.2) and (60.7, 6.7) .. (61.4, 6.7)
+  .. controls (62.1, 6.7) and (62.5, 4.2) .. (63.4, 4.2);
 
 % Symmetric merge into summing node -> total objective L
 \draw[-{{Stealth[length=1.15mm,width=0.85mm]}}, inkDark, line width=0.48pt]
-  (64.5, 11.8) -- (67.8, 11.8) -- (67.8, 10.15);
+  (64.5, 12.4) -- (67.8, 12.4) -- (67.8, 10.35);
 \draw[-{{Stealth[length=1.15mm,width=0.85mm]}}, inkBlue, line width=0.52pt]
-  (64.5, 5.4) -- (67.8, 5.4) -- (67.8, 7.05);
-\fill[white] (67.8, 8.6) circle (1.55mm);
-\draw[inkDark, line width=0.48pt] (67.8, 8.6) circle (1.55mm);
-\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=center] at (67.8, 8.6) {{$+$}};
+  (64.5, 5.2) -- (67.8, 5.2) -- (67.8, 7.25);
+\fill[white] (67.8, 8.8) circle (1.55mm);
+\draw[inkDark, line width=0.48pt] (67.8, 8.8) circle (1.55mm);
+\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=center] at (67.8, 8.8) {{$+$}};
 \draw[-{{Stealth[length=1.15mm,width=0.85mm]}}, inkDark, line width=0.48pt]
-  (69.35, 8.6) -- (71.5, 8.6);
-\node[font=\fontsize{{5.8}}{{6.2}}\selectfont, text=black, anchor=west] at (71.8, 8.6) {{$\mathcal{{L}}$}};
+  (69.35, 8.8) -- (71.5, 8.8);
+\node[font=\fontsize{{5.8}}{{6.2}}\selectfont, text=black, anchor=west] at (71.8, 8.8) {{$\mathcal{{L}}$}};
 
 % ==================== PANEL b ====================
 \node[paneltitle] at (83.5, 66.2) {{\ntag{{b}}Three-way hybrid DWR \& adaptive selection}};
@@ -432,12 +451,16 @@ def build_fig1() -> None:
 \draw[-{{Stealth[length=1.15mm,width=0.85mm]}}, inkBlue, line width=0.72pt] (94.8, 22.5) -- (94.8, 26.85);
 \fill[inkBlue] (94.8, 27.03) circle (0.46mm);
 
-% Paired concise mathematical identities next to parabola
-\node[font=\fontsize{{5.5}}{{5.9}}\selectfont, text=black, anchor=west] at (103.2, 27.4)
+% Paired concise mathematical identities next to parabola with inline visual key swatches
+\node[font=\fontsize{{5.5}}{{5.9}}\selectfont, text=black, anchor=west] at (106.6, 27.4)
   {{$\alpha\notin\mathcal{{J}}_{{\mathrm{{act}}}}$}};
-\node[font=\fontsize{{5.5}}{{5.9}}\selectfont, text=black, anchor=west] at (103.2, 24.7)
+\draw[inkRust, densely dashed, line width=0.65pt] (103.2, 24.7) -- (105.8, 24.7);
+\fill[inkRust] (104.5, 24.7) circle (0.36mm);
+\node[font=\fontsize{{5.5}}{{5.9}}\selectfont, text=black, anchor=west] at (106.6, 24.7)
   {{$\nabla_{{u_\alpha}}Q(\hat{{u}})\equiv 0$}};
-\node[font=\fontsize{{5.5}}{{5.9}}\selectfont, text=black, anchor=west] at (103.2, 22.0)
+\draw[-{{Stealth[length=0.95mm,width=0.72mm]}}, inkBlue, line width=0.68pt]
+  (104.5, 21.0) -- (104.5, 23.0);
+\node[font=\fontsize{{5.5}}{{5.9}}\selectfont, text=black, anchor=west] at (106.6, 22.0)
   {{$Q_S(\tilde{{e}}_S)>0$}};
 
 % Right half: Two coupled geometric operator blocks (x in [124.0, 160.8], width 36.8 mm)
@@ -489,7 +512,9 @@ def build_fig1() -> None:
 
 \node[font=\fontsize{{5.5}}{{5.9}}\selectfont, text=black, anchor=west] at (125.2, 26.2)
   {{$\eta_S^{{\mathrm{{net}}}} = Q_S(\tilde{{e}}_S) + \eta_S^{{\mathrm{{fb}}}}$}};
-% Lower-triangular 3x3 shell-cascade matrix glyph
+% Lower-triangular 3x3 shell-cascade matrix glyph with sequential elimination arrow
+\draw[-{{Stealth[length=0.95mm,width=0.72mm]}}, inkDark, line width=0.45pt]
+  (153.8, 28.6) -- (153.8, 24.8);
 \fill[white] (155.0, 24.6) rectangle (159.2, 28.8);
 \fill[inkDark!45] (155.0, 27.4) rectangle (156.4, 28.8);
 \fill[inkDark!45] (156.4, 26.0) rectangle (157.8, 27.4);
@@ -512,8 +537,17 @@ def build_fig1() -> None:
 % Left synthesis block
 \fill[white] (83.5, 2.2) rectangle (121.5, 15.0);
 \draw[inkDark, line width=0.48pt] (83.5, 2.2) rectangle (121.5, 15.0);
-\node[font=\fontsize{{5.8}}{{6.2}}\selectfont, text=black, anchor=center] at (102.5, 8.6)
+\node[font=\fontsize{{5.8}}{{6.2}}\selectfont, text=black, anchor=center] at (102.5, 10.3)
   {{$\displaystyle \Delta Q \approx \eta_{{\mathrm{{NN}}}}^{{(2)}} + \sum_{{S\in\{{\Delta K_t,\Delta P,\mathrm{{c}}\}}}} \eta_S^{{\mathrm{{net}}}}$}};
+% 4-segment additive strip echoing the 4 fills of the 2.5D prism
+\fill[inkBlue!18] (88.5, 3.5) rectangle (98.5, 5.3);
+\draw[inkBlue, line width=0.45pt] (88.5, 3.5) rectangle (98.5, 5.3);
+\fill[black!7] (99.5, 3.5) rectangle (105.1, 5.3);
+\draw[inkDark, line width=0.40pt] (99.5, 3.5) rectangle (105.1, 5.3);
+\fill[black!3] (105.1, 3.5) rectangle (110.7, 5.3);
+\draw[inkDark, line width=0.40pt] (105.1, 3.5) rectangle (110.7, 5.3);
+\fill[white] (110.7, 3.5) rectangle (116.3, 5.3);
+\draw[inkDark, line width=0.40pt] (110.7, 3.5) rectangle (116.3, 5.3);
 
 % Connector arrow to Alg. 1 block
 \draw[-{{Stealth[length=1.3mm,width=0.92mm]}}, inkDark, line width=0.55pt]
@@ -526,8 +560,15 @@ def build_fig1() -> None:
 \draw[inkBlue, line width=0.52pt] (126.0, 10.0) -- (163.4, 10.0);
 \node[font=\fontsize{{5.5}}{{5.9}}\selectfont, text=black, anchor=center] at (144.7, 12.5)
   {{Alg.\,1:\; $\arg\max\,\{{|\eta_{{\mathrm{{NN}}}}^{{(2)}}|,\,|\eta_S^{{\mathrm{{net}}}}|\}}$}};
-\node[font=\fontsize{{5.5}}{{5.9}}\selectfont, text=black, anchor=center] at (144.7, 6.1)
+\node[font=\fontsize{{5.5}}{{5.9}}\selectfont, text=black, anchor=center] at (144.7, 7.6)
   {{$\rho_{{\mathrm{{lin}}}},\;\kappa_S;\;\; |\eta_{{\mathrm{{cl}}}}^{{(2,3)}}| > \gamma_{{\mathrm{{cl}}}}|\eta_{{\mathrm{{NN}}}}^{{(2)}}|$}};
+% 1D closure-enrichment threshold-gate number line
+\fill[inkBlue!18] (146.0, 3.5) rectangle (156.6, 4.7);
+\draw[-{{Stealth[length=1.0mm,width=0.75mm]}}, black!75, line width=0.42pt]
+  (131.5, 4.1) -- (158.0, 4.1);
+\draw[black!75, line width=0.42pt] (131.5, 3.6) -- (131.5, 4.6);
+\draw[inkRust, densely dashed, line width=0.68pt] (146.0, 3.1) -- (146.0, 5.1);
+\fill[inkBlue] (152.0, 4.1) circle (0.48mm);
 """ + _FOOTER
     (OUT_DIR / "fig1_method_schematic.tex").write_text(tex, encoding="utf-8")
 
