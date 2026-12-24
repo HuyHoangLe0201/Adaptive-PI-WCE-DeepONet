@@ -164,151 +164,157 @@ def _load_json(name: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Figure 1: Pure TikZ + PGFPlots open-canvas visual algebra (165.1 x 64.0 mm)
+# Figure 1: Unified exact-support wave + 2-lane router & airy DWR lattice (165.1 x 64.0 mm)
 # ---------------------------------------------------------------------------
 def build_fig1() -> None:
     H = 64.0
-    xs = np.linspace(0.0, 1.0, 180)
+    xs = np.linspace(0.0, 1.0, 240)
     u_prof = 0.42 + 0.24 * np.sin(2.0 * np.pi * (xs - 0.10)) - 0.14 * np.tanh(11.0 * (xs - 0.50))
     u_lo, u_hi = float(u_prof.min()), float(u_prof.max())
-    u_norm = 0.12 + 0.76 * (u_prof - u_lo) / (u_hi - u_lo)
+    u_norm = 0.48 + 0.48 * (u_prof - u_lo) / (u_hi - u_lo)
     write_pgfplots_dat(DATA_DIR / "fig1_burgers_profile.dat", {"x": xs, "u": u_norm})
 
     psi_plus = np.maximum(-np.gradient(u_prof, xs), 0.0)
     w_comp = 1.0 + 3.0 * (psi_plus / (1.0 + psi_plus))
     w_lo, w_hi = float(w_comp.min()), float(w_comp.max())
-    w_norm = 0.10 + 0.78 * (w_comp - w_lo) / max(w_hi - w_lo, 1e-12)
+    w_norm = 0.08 + 0.28 * (w_comp - w_lo) / max(w_hi - w_lo, 1e-12)
     write_pgfplots_dat(DATA_DIR / "fig1_weight_profile.dat", {"x": xs, "w": w_norm})
+    write_closed_band_dat(DATA_DIR / "fig1_weight_fill.dat", xs, np.full_like(xs, 0.08), w_norm)
 
-    tex = _preamble(H) + r"""
+    comp_idx = np.where(psi_plus > 1e-4)[0]
+    x_l, x_r = float(xs[comp_idx[0]]), float(xs[comp_idx[-1]])
+    x_mid = 0.5 * (x_l + x_r)
+    x_peak = float(xs[int(np.argmax(w_norm))])
+    x_rare = 0.5 * x_l
+
+    tex = _preamble(H) + rf"""
 % Subtle center hairline divider
 \draw[inkRule, line width=0.50pt] (82.5, 2.5) -- (82.5, 61.5);
 
 % ==================== PANEL a ====================
-\node[paneltitle] at (2.2, 61.2) {\ntag{a}Mode-zero-unweighted compressive calibration};
+\node[paneltitle] at (2.0, 61.2) {{\ntag{{a}}Decoupled compressive calibration}};
 
-% Top synced track: base-flow profile u_0(x)
-\begin{axis}[
-  at={(5.5mm,38.2mm)}, anchor=south west, width=72.5mm, height=19.0mm,
+% Single unified physical axis: upper base flow u_0(x), lower exact-support weight w_comp(x)
+\begin{{axis}}[
+  at={{(5.5mm,31.2mm)}}, anchor=south west, width=73.0mm, height=26.4mm,
   scale only axis=true,
-  xmin=0, xmax=1, ymin=0, ymax=1.18,
+  xmin=0, xmax=1, ymin=0, ymax=1.20,
   ticks=none,
   axis lines=left,
-  axis line style={inkRule, line width=0.50pt, -},
-  axis background/.style={fill=white},
+  axis line style={{inkRule, line width=0.50pt, -}},
+  axis background/.style={{fill=white}},
   clip=true,
 ]
-  \fill[black!6] (axis cs:0.39,0) rectangle (axis cs:0.65,1.18);
-  \addplot[inkDark, line width=1.15pt] table[x=x, y=u]{data/fig1_burgers_profile.dat};
-  \node[font=\fontsize{5.8}{6.4}\selectfont, text=black, anchor=north, align=center]
-    at (axis cs:0.195,1.15) {Expansion\\$\nabla\!\cdot\!\mathbf{F}'>0$};
-  \node[font=\fontsize{5.8}{6.4}\selectfont, text=black, anchor=north, align=center]
-    at (axis cs:0.520,1.15) {Compression\\$(-\nabla\!\cdot\!\mathbf{F}')_+>0$};
-  \node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=west]
-    at (axis cs:0.70,0.44) {$\hat{u}_{\mathbf{0}}(x)$};
-\end{axis}
+  \fill[black!6] (axis cs:{x_l:.4f},0) rectangle (axis cs:{x_r:.4f},1.20);
+  \draw[black!22, densely dotted, line width=0.45pt] (axis cs:{x_l:.4f},0) -- (axis cs:{x_l:.4f},1.18);
+  \draw[black!22, densely dotted, line width=0.45pt] (axis cs:{x_r:.4f},0) -- (axis cs:{x_r:.4f},1.18);
+  \addplot[fill=inkBlue, fill opacity=0.13, draw=none] table[x=x, y=y]{{data/fig1_weight_fill.dat}} -- cycle;
+  \draw[inkMid, dashed, line width=0.75pt] (axis cs:0,0.08) -- (axis cs:1,0.08);
+  \addplot[inkBlue, line width=1.10pt] table[x=x, y=w]{{data/fig1_weight_profile.dat}};
+  \addplot[inkDark, line width=1.20pt] table[x=x, y=u]{{data/fig1_burgers_profile.dat}};
 
-% Middle synced track: rationally-saturated weight w_comp(x) vs w_0 = 1
-\begin{axis}[
-  at={(5.5mm,22.8mm)}, anchor=south west, width=72.5mm, height=13.4mm,
-  scale only axis=true,
-  xmin=0, xmax=1, ymin=0, ymax=1.08,
-  ticks=none,
-  axis lines=left,
-  axis line style={inkRule, line width=0.50pt, -},
-  axis background/.style={fill=white},
-  clip=true,
-]
-  \fill[black!6] (axis cs:0.39,0) rectangle (axis cs:0.65,1.08);
-  \draw[inkMid, dashed, line width=0.80pt] (axis cs:0.0,0.10) -- (axis cs:1.0,0.10);
-  \addplot[inkBlue, line width=1.15pt] table[x=x, y=w]{data/fig1_weight_profile.dat};
-  \node[font=\fontsize{6.0}{6.4}\selectfont, text=black, anchor=west, inner sep=0pt]
-    at (axis cs:0.67,0.84) {$w_{\mathrm{comp}}(x)$};
-  \node[font=\fontsize{6.0}{6.4}\selectfont, text=black, anchor=south west]
-    at (axis cs:0.73,0.15) {$w_{\mathbf{0}}\equiv 1$};
-\end{axis}
-\node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=north] at (33.5, 22.0) {$x\in\mathbb{T}_L^d$};
+  \node[font=\fontsize{{5.8}}{{6.4}}\selectfont, text=black, anchor=north, align=center]
+    at (axis cs:{x_rare:.4f},1.16) {{Rarefaction\\$\nabla\!\cdot\!\mathbf{{F}}'>0$}};
+  \node[font=\fontsize{{5.8}}{{6.4}}\selectfont, text=black, anchor=north, align=center]
+    at (axis cs:{x_mid:.4f},1.16) {{Compressive front\\$(-\nabla\!\cdot\!\mathbf{{F}}')_+>0$}};
+  \node[font=\fontsize{{6.2}}{{6.6}}\selectfont, text=black, anchor=east]
+    at (axis cs:0.96,0.72) {{$\hat{{u}}_{{\mathbf{{0}}}}(x)$}};
+  \node[font=\fontsize{{6.0}}{{6.4}}\selectfont, text=black, anchor=west]
+    at (axis cs:{x_peak+0.08:.4f},0.38) {{$w_{{\mathrm{{comp}}}}(x)$}};
+  \node[font=\fontsize{{5.9}}{{6.3}}\selectfont, text=black, anchor=south west]
+    at (axis cs:0.03,0.11) {{$w_{{\mathbf{{0}}}}\equiv 1$}};
+\end{{axis}}
+\node[font=\fontsize{{6.0}}{{6.4}}\selectfont, text=black, anchor=north east] at (78.5, 30.2) {{$x\in\mathbb{{T}}_L^d$}};
 
-% Downward connector arrows into two decoupled columns
-\draw[-{Stealth[length=1.9mm,width=1.3mm]}, inkMid, line width=0.75pt]
-  (20.0, 22.8) -- (20.0, 16.4);
-\draw[-{Stealth[length=1.9mm,width=1.3mm]}, inkBlue, line width=0.85pt]
-  (43.2, 22.8) to[out=-65, in=115] (58.0, 16.4);
+% Clean non-crossing spine from physical baseline into BOTH routing lanes
+\draw[-{{Stealth[length=1.8mm,width=1.2mm]}}, inkMid, line width=0.70pt] (15.0, 31.2) -- (15.0, 23.4);
+\draw[-{{Stealth[length=1.8mm,width=1.2mm]}}, inkBlue, line width=0.70pt] (15.0, 16.8) -- (15.0, 11.8);
 
-% Stage 3: two clean top-ruled decoupled columns
-\draw[inkMid, line width=1.10pt] (5.5, 15.6) -- (38.5, 15.6);
-\node[font=\fontsize{6.0}{7.2}\selectfont, text=black, anchor=north west, align=left]
-  at (6.0, 14.4) {\textbf{Mean} ($|\alpha|=0$)\\$w_{\mathbf{0}}\equiv 1$ (unweighted)\\$\Rightarrow$ unbiased $\hat{u}_{\mathbf{0}}$};
+% 2-Lane Horizontal Routing Diagram (y = 4.0 .. 25.5)
+% Lane 1: Mean (|alpha|=0)
+\draw[inkMid, fill=white, line width=0.55pt] (5.5, 16.8) rectangle (24.5, 23.2);
+\node[font=\fontsize{{5.9}}{{6.3}}\selectfont, text=black, anchor=center] at (15.0, 20.0) {{\textbf{{Mean}} ($|\alpha|=0$)}};
+\draw[-{{Stealth[length=1.9mm,width=1.2mm]}}, inkMid, line width=0.80pt] (24.5, 20.0) -- (48.5, 20.0);
+\node[font=\fontsize{{5.9}}{{6.3}}\selectfont, text=black, anchor=south, inner sep=0.6pt] at (36.5, 20.6) {{$w_{{\mathbf{{0}}}}\equiv 1$}};
+\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=north, inner sep=0.6pt] at (36.5, 19.3) {{unweighted}};
+\draw[inkMid, line width=0.95pt] (49.5, 17.0) -- (49.5, 23.0);
+\node[font=\fontsize{{6.0}}{{6.4}}\selectfont, text=black, anchor=west] at (51.2, 20.0) {{Unbiased $\hat{{u}}_{{\mathbf{{0}}}}$}};
 
-\draw[inkBlue, line width=1.10pt] (42.0, 15.6) -- (78.5, 15.6);
-\node[font=\fontsize{6.0}{7.2}\selectfont, text=black, anchor=north west, align=left]
-  at (42.5, 14.4) {\textbf{Stochastic} ($|\alpha|\ge 1$)\\$\mathrm{sg}(w_{\mathrm{comp}}) + \mathcal{L}_{\mathrm{eng}}$\\$\Rightarrow B_{\mathrm{norm}}\!\to\!0,\; e_{\mathrm{var}}\!\downarrow$};
+% Lane 2: Stochastic (|alpha|>=1)
+\draw[inkBlue, fill=inkBlue!7, line width=0.70pt] (5.5, 5.2) rectangle (24.5, 11.6);
+\node[font=\fontsize{{5.9}}{{6.3}}\selectfont, text=black, anchor=center] at (15.0, 8.4) {{\textbf{{Modes}} ($|\alpha|\ge 1$)}};
+\draw[-{{Stealth[length=1.9mm,width=1.2mm]}}, inkBlue, line width=0.95pt] (24.5, 8.4) -- (48.5, 8.4);
+\node[font=\fontsize{{5.9}}{{6.3}}\selectfont, text=black, anchor=south, inner sep=0.6pt] at (36.5, 9.1) {{$\mathrm{{sg}}(w_{{\mathrm{{comp}}}})+\mathcal{{L}}_{{\mathrm{{eng}}}}$}};
+\node[font=\fontsize{{5.6}}{{6.0}}\selectfont, text=black, anchor=north, inner sep=0.6pt] at (36.5, 7.7) {{compressive}};
+\draw[inkBlue, line width=0.95pt] (49.5, 5.4) -- (49.5, 11.4);
+\node[font=\fontsize{{6.0}}{{6.4}}\selectfont, text=black, anchor=west] at (51.2, 8.4) {{$B_{{\mathrm{{norm}}}}\!\to\!0,\; e_{{\mathrm{{var}}}}\!\downarrow$}};
 
 % ==================== PANEL b ====================
-\node[paneltitle] at (85.0, 61.2) {\ntag{b}Three-way DWR partition \& adaptive selection};
+\node[paneltitle] at (85.0, 61.2) {{\ntag{{b}}Three-way hybrid DWR \& adaptive selection}};
 
-% 4 disjoint index shells (origin at gx=96.0, gy=24.2)
-\def\gx{96.0}
-\def\gy{24.2}
-\def\wact{39.5}
-\def\wkt{24.5}
-\def\hact{17.4}
-\def\hp{14.0}
+% Airy 2x2 disjoint index-set lattice (origin at gx=96.5, gy=29.2, top at 56.4)
+\def\gx{{96.5}}
+\def\gy{{29.2}}
+\def\wact{{38.5}}
+\def\wkt{{24.5}}
+\def\hact{{14.8}}
+\def\hp{{12.4}}
 
-\fill[inkBlue] (\gx, \gy) rectangle ({\gx+\wact}, {\gy+\hact});
-\fill[black!10] ({\gx+\wact}, \gy) rectangle ({\gx+\wact+\wkt}, {\gy+\hact});
-\fill[black!5] (\gx, {\gy+\hact}) rectangle ({\gx+\wact}, {\gy+\hact+\hp});
-\fill[white] ({\gx+\wact}, {\gy+\hact}) rectangle ({\gx+\wact+\wkt}, {\gy+\hact+\hp});
+\fill[inkBlue] (\gx, \gy) rectangle ({{\gx+\wact}}, {{\gy+\hact}});
+\fill[black!10] ({{\gx+\wact}}, \gy) rectangle ({{\gx+\wact+\wkt}}, {{\gy+\hact}});
+\fill[black!5] (\gx, {{\gy+\hact}}) rectangle ({{\gx+\wact}}, {{\gy+\hact+\hp}});
+\fill[white] ({{\gx+\wact}}, {{\gy+\hact}}) rectangle ({{\gx+\wact+\wkt}}, {{\gy+\hact+\hp}});
 
 % Crisp structural interior & outer hairlines
-\draw[inkMid, line width=0.50pt] (\gx, \gy) rectangle ({\gx+\wact+\wkt}, {\gy+\hact+\hp});
-\draw[inkMid, line width=0.50pt] ({\gx+\wact}, \gy) -- ({\gx+\wact}, {\gy+\hact+\hp});
-\draw[inkMid, line width=0.50pt] (\gx, {\gy+\hact}) -- ({\gx+\wact+\wkt}, {\gy+\hact});
+\draw[inkMid, line width=0.50pt] (\gx, \gy) rectangle ({{\gx+\wact+\wkt}}, {{\gy+\hact+\hp}});
+\draw[inkMid, line width=0.50pt] ({{\gx+\wact}}, \gy) -- ({{\gx+\wact}}, {{\gy+\hact+\hp}});
+\draw[inkMid, line width=0.50pt] (\gx, {{\gy+\hact}}) -- ({{\gx+\wact+\wkt}}, {{\gy+\hact}});
 
 % Coordinate axes
-\draw[-{Stealth[length=2.1mm,width=1.4mm]}, black!88, line width=0.72pt]
-  ({\gx-0.2}, {\gy-0.2}) -- ({\gx+\wact+\wkt+2.8}, {\gy-0.2});
-\draw[-{Stealth[length=2.1mm,width=1.4mm]}, black!88, line width=0.72pt]
-  ({\gx-0.2}, {\gy-0.2}) -- ({\gx-0.2}, {\gy+\hact+\hp+2.8});
+\draw[-{{Stealth[length=2.1mm,width=1.4mm]}}, black!88, line width=0.72pt]
+  ({{\gx-0.2}}, {{\gy-0.2}}) -- ({{\gx+\wact+\wkt+2.8}}, {{\gy-0.2}});
+\draw[-{{Stealth[length=2.1mm,width=1.4mm]}}, black!88, line width=0.72pt]
+  ({{\gx-0.2}}, {{\gy-0.2}}) -- ({{\gx-0.2}}, {{\gy+\hact+\hp+2.6}});
 
-% Axis labels and cut marks
-\node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=north] at ({\gx+\wact}, {\gy-0.6}) {$K_t$};
-\node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=east]  at ({\gx-0.8}, {\gy+\hact}) {$P$};
-\node[font=\fontsize{6.2}{6.6}\selectfont, text=black, anchor=north] at ({\gx+0.5*(\wact+\wkt)}, {\gy-2.8})
-  {Temporal modes $K_t \to K_t^{\mathrm{ref}}$};
-\node[font=\fontsize{6.2}{6.6}\selectfont, text=black, rotate=90, anchor=south] at ({\gx-4.4}, {\gy+0.5*(\hact+\hp)})
-  {Chaos order $P \to P^{\mathrm{ref}}$};
+% Cut marks and axis labels
+\node[font=\fontsize{{6.0}}{{6.4}}\selectfont, text=black, anchor=north] at ({{\gx+\wact}}, {{\gy-0.6}}) {{$K_t$}};
+\node[font=\fontsize{{6.0}}{{6.4}}\selectfont, text=black, anchor=east]  at ({{\gx-0.8}}, {{\gy+\hact}}) {{$P$}};
+\node[font=\fontsize{{6.0}}{{6.4}}\selectfont, text=black, anchor=north] at ({{\gx+0.5*(\wact+\wkt)}}, 26.6)
+  {{Temporal $K_t \to K_t^{{\mathrm{{ref}}}}$}};
+\node[font=\fontsize{{6.0}}{{6.4}}\selectfont, text=black, rotate=90, anchor=south] at (92.0, {{\gy+0.5*(\hact+\hp)}})
+  {{Order $P \to P^{{\mathrm{{ref}}}}$}};
 
-% Semantic shell labels
-\node[font=\fontsize{5.9}{7.1}\selectfont, text=white, align=center]
-  at ({\gx+0.5*\wact}, {\gy+0.5*\hact})
-  {\textbf{Active} $\mathcal{J}_{\mathrm{act}}\;(\hat{u}_\alpha\neq 0)$\\Neural error $\eta_{\mathrm{NN}}^{(2)}$\\$\eta_{\mathrm{NN}}^{(1)}+Q(\tilde{e}_{\mathrm{NN}})+\eta_{\mathrm{NN}}^{\mathrm{hess}}$};
-\node[font=\fontsize{5.9}{7.0}\selectfont, text=black, align=center]
-  at ({\gx+\wact+0.5*\wkt}, {\gy+0.5*\hact})
-  {\textbf{Temporal} $\mathcal{J}_{\Delta K_t}$\\$\eta_{K_t}^{\mathrm{net}}=Q(\tilde{e}_{\Delta K_t})+\eta_{K_t}^{\mathrm{fb}}$};
-\node[font=\fontsize{5.9}{7.0}\selectfont, text=black, align=center]
-  at ({\gx+0.5*\wact}, {\gy+\hact+0.5*\hp})
-  {\textbf{Chaos order} $\mathcal{J}_{\Delta P}$\\$\eta_P^{\mathrm{net}}=Q(\tilde{e}_{\Delta P})+\eta_P^{\mathrm{fb}}$};
-\node[font=\fontsize{5.9}{6.8}\selectfont, text=black, align=center]
-  at ({\gx+\wact+0.5*\wkt}, {\gy+\hact+0.5*\hp})
-  {\textbf{Corner} $\mathcal{J}_{\mathrm{corner}}$\\$\eta_{\mathrm{corner}}^{\mathrm{net}}$};
+% Decluttered 2-line semantic cell labels
+\node[font=\fontsize{{5.9}}{{6.9}}\selectfont, text=white, align=center]
+  at ({{\gx+0.5*\wact}}, {{\gy+0.5*\hact}})
+  {{\textbf{{Active}} $\mathcal{{J}}_{{\mathrm{{act}}}}$\\$\hat{{u}}_\alpha\neq 0,\;(z_{{\mathrm{{act}}}},\tilde{{e}}_{{\mathrm{{NN}}}})$}};
+\node[font=\fontsize{{5.9}}{{6.9}}\selectfont, text=black, align=center]
+  at ({{\gx+\wact+0.5*\wkt}}, {{\gy+0.5*\hact}})
+  {{\textbf{{Temporal}} $\mathcal{{J}}_{{\Delta K_t}}$\\$\tilde{{e}}_{{\Delta K_t}}$}};
+\node[font=\fontsize{{5.9}}{{6.9}}\selectfont, text=black, align=center]
+  at ({{\gx+0.5*\wact}}, {{\gy+\hact+0.5*\hp}})
+  {{\textbf{{Chaos order}} $\mathcal{{J}}_{{\Delta P}}$\\$\tilde{{e}}_{{\Delta P}}$}};
+\node[font=\fontsize{{5.9}}{{6.9}}\selectfont, text=black, align=center]
+  at ({{\gx+\wact+0.5*\wkt}}, {{\gy+\hact+0.5*\hp}})
+  {{\textbf{{Corner}} $\mathcal{{J}}_{{\mathrm{{corner}}}}$\\$\tilde{{e}}_{{\mathrm{{corner}}}}$}};
 
-% Back-reaction curved arrows + borderless white-halo label
-\draw[-{Stealth[length=2.0mm,width=1.4mm]}, inkRust, line width=0.95pt]
-  ({\gx+\wact+2.6}, {\gy+\hact-2.2}) to[out=145, in=35] ({\gx+\wact-3.5}, {\gy+\hact-2.2});
-\draw[-{Stealth[length=2.0mm,width=1.4mm]}, inkRust, line width=0.95pt]
-  ({\gx+3.4}, {\gy+\hact+2.5}) to[out=-135, in=135] ({\gx+3.4}, {\gy+\hact-2.8});
+% Back-reaction curved arrows + clean white-halo label
+\draw[-{{Stealth[length=2.0mm,width=1.4mm]}}, inkRust, line width=0.95pt]
+  ({{\gx+\wact+2.6}}, {{\gy+\hact-2.1}}) to[out=145, in=35] ({{\gx+\wact-3.5}}, {{\gy+\hact-2.1}});
+\draw[-{{Stealth[length=2.0mm,width=1.4mm]}}, inkRust, line width=0.95pt]
+  ({{\gx+3.4}}, {{\gy+\hact+2.4}}) to[out=-135, in=135] ({{\gx+3.4}}, {{\gy+\hact-2.7}});
 \node[fill=white, fill opacity=0.94, text opacity=1, inner sep=0.8pt,
-      font=\fontsize{5.8}{6.2}\selectfont, text=black]
-  at ({\gx+\wact}, {\gy+\hact+2.2}) {back-reaction $\eta_S^{\mathrm{fb}}$};
+      font=\fontsize{{5.8}}{{6.2}}\selectfont, text=black]
+  at ({{\gx+\wact}}, {{\gy+\hact+1.6}}) {{back-reaction $\eta_S^{{\mathrm{{fb}}}}$}};
 
-% Open-canvas vector underbrace + explicit Algorithm 1 decision & gates
-\draw[decorate, decoration={brace, mirror, amplitude=3.2pt}, inkDark, line width=0.70pt]
-  (96.0, 17.4) -- (160.0, 17.4);
-\node[font=\fontsize{6.2}{6.8}\selectfont, text=black, anchor=center]
-  at (128.0, 11.8) {\textbf{Alg.\,1:}\;\;$a^* = \arg\max\bigl\{|\eta_{\mathrm{NN}}^{(2)}|,\,|\eta_{K_t}^{\mathrm{net}}|,\,|\eta_P^{\mathrm{net}}|,\,|\eta_{\mathrm{corner}}^{\mathrm{net}}|\bigr\}$};
-\node[font=\fontsize{5.9}{6.4}\selectfont, text=black, anchor=center]
-  at (128.0, 5.6) {Gates:\; $\rho_{\mathrm{lin}}$ (linearity),\; $\kappa_S$ (shell),\; $\langle D_{2,2}\rangle > \tau_{\mathrm{cl}}$ (closure)};
+% Middle: Explicit additive error decomposition (\displaystyle so underbrace labels sit beneath)
+\draw[inkRule, line width=0.45pt] (86.5, 22.2) -- (162.0, 22.2);
+\node[font=\fontsize{{5.9}}{{6.5}}\selectfont, text=black, anchor=center]
+  at (124.25, 14.0) {{$\displaystyle \Delta Q \approx \underbrace{{\eta_{{\mathrm{{NN}}}}^{{(1)}}+Q(\tilde{{e}}_{{\mathrm{{NN}}}})+\eta_{{\mathrm{{NN}}}}^{{\mathrm{{hess}}}}}}_{{\eta_{{\mathrm{{NN}}}}^{{(2)}}\;\mathrm{{(active)}}}} \;+\; \sum_{{S\in\{{K_t,P,\mathrm{{c}}\}}}}\underbrace{{\bigl(Q(\tilde{{e}}_S)+\eta_S^{{\mathrm{{fb}}}}\bigr)}}_{{\eta_S^{{\mathrm{{net}}}}\;\mathrm{{(shells)}}}}$}};
+
+% Bottom: 1-line Algorithm 1 decision & gates
+\node[font=\fontsize{{5.9}}{{6.4}}\selectfont, text=black, anchor=center]
+  at (124.25, 4.4) {{\textbf{{Alg.\,1:}}\; $a^*=\arg\max_S|\eta_S|$ \;\;$\vert$\;\; Gates: $\rho_{{\mathrm{{lin}}}},\;\kappa_S,\;\langle D_{{2,2}}\rangle>\tau_{{\mathrm{{cl}}}}$}};
 """ + _FOOTER
     (OUT_DIR / "fig1_method_schematic.tex").write_text(tex, encoding="utf-8")
 
