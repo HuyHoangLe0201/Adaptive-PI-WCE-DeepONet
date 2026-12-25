@@ -17,3 +17,11 @@ keywords:
   - optimization under uncertainty
 version: "0.1.0"
 date-released: "2026-12-20"
+preferred-citation:
+  type: article
+  title: "Energy-Calibrated and Goal-Oriented Adaptive Wiener Chaos Operators for Nonlinear Stochastic Partial Differential Equations"
+  authors:
+    - family-names: "Le"
+      given-names: "Huy Hoang"
+  year: 2026
+  notes: "Preprint / manuscript"

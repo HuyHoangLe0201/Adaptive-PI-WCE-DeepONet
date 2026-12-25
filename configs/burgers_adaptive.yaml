@@ -42,7 +42,7 @@ dwr_refinement:
   reference_P: 2
 
 training:
-  epochs: 3000
+  epochs: 2000 # Unified 2000-epoch GPU protocol (Table 2 Panels A-C; 3000 in Milestone-4 archive)
   batch_size_functions: 16
   collocation_x: 64
   collocation_t: 32
