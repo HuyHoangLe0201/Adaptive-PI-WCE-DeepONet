@@ -1189,6 +1189,7 @@ def build_fig5() -> None:
     t_be_alg1 = alg1_off + alg1_be_adj * p2_sl
     spd_adj = float(d3["methods"]["pi_wce_p2"]["summary"]["speedup_adj"]["mean"])
     mc_s = float(d3["methods"]["pi_wce_p2"]["summary"]["mc_full_risk_surr_err"]["mean"]) * 100.0
+    mc_s_std = float(d3["methods"]["pi_wce_p2"]["summary"]["mc_full_risk_surr_err"]["std"]) * 100.0
 
     q_max = 75.0
     qs = [0.0, q_max]
@@ -1313,7 +1314,7 @@ def build_fig5() -> None:
 
   % Plain math summary in clean upper-left pocket (no vertical bar)
   \node[font=\fontsize{{5.9}}{{6.9}}\selectfont, text=black, align=left, anchor=north west, inner sep=1.0pt]
-    at (axis cs:3.0,482) {{${spd_adj:.1f}{{\times}}\;\mathrm{{vs.\;Adj}}$\\$\varepsilon_{{\mathrm{{MC}}}}={mc_s:.2f}\%$}};
+    at (axis cs:3.0,482) {{${spd_adj:.1f}{{\times}}\;\mathrm{{online\;vs.\;Adj}}$\\$\varepsilon_{{\mathrm{{MC}}}}={mc_s:.2f}\pm{mc_s_std:.2f}\%$}};
 \end{{axis}}
 """ + _FOOTER
     (OUT_DIR / "fig5_ouu_amortization.tex").write_text(tex, encoding="utf-8")
